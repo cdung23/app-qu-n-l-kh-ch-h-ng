@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { appendToGoogleSheet } from './src/services/googleSheets.js';
+import { sendTelegramAlert } from './src/services/telegram.js';
 
 dotenv.config();
 
@@ -261,6 +262,9 @@ io.on('connection', (socket) => {
                 // 3. Đẩy real-time lên giao diện Web Dashboard
                 io.emit('newLead', leadData);
                 console.log(`✨ [Phát hiện Lead] [@${cleanUsername}] @${data.uniqueId} hỏi mã: ${ticker}`);
+
+                // 4. Gửi thông báo về điện thoại qua Telegram Bot
+                sendTelegramAlert(leadData, advice);
             }
         });
 

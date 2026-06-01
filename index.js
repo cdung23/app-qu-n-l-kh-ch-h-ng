@@ -130,7 +130,7 @@ Bạn chỉ được trả ra duy nhất 1 đoạn văn theo đúng cấu trúc 
 # DỮ LIỆU ĐẦU VÀO
 Khách hàng hỏi về mã ${ticker.toUpperCase()}: "${question}"`;
 
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -143,6 +143,9 @@ Khách hàng hỏi về mã ${ticker.toUpperCase()}: "${question}"`;
         });
 
         const data = await response.json();
+        if (data.error) {
+            throw new Error(`Google API: ${data.error.message} (Status ${response.status})`);
+        }
         if (data.candidates && data.candidates[0].content.parts[0].text) {
             return data.candidates[0].content.parts[0].text.trim();
         }

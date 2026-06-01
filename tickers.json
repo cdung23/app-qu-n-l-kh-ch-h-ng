@@ -1,0 +1,18 @@
+[
+  "ACB", "BID", "CTG", "EIB", "HDB", "LPB", "MBB", "MSB", "OCB", "SHB", "STB", "TCB", "TPB", "VIB", "VPB", "SSB",
+  "SSI", "VND", "VCI", "HCM", "SHS", "MBS", "FTS", "BSI", "CTS", "AGR", "VIX", "ORS", "TVS",
+  "HPG", "HSG", "NKG", "POM", "TLH", "SMC",
+  "VIC", "VHM", "VRE", "NVL", "PDR", "DXG", "DIG", "NLG", "KDH", "CEO", "L14", "CII", "NTL", "HDG", "BCG", "QCG", "DXS", "KHG", "ITA", "KBC", "SZC", "IDC", "VGC", "LHG",
+  "GAS", "PVD", "PVS", "PVT", "BSR", "OIL", "PLX",
+  "MWG", "MSN", "DGW", "FRT", "PET", "VNM", "SAB", "BHN",
+  "FPT", "CTR", "FOX", "ELC", "CMG",
+  "DGC", "DCM", "DPM", "BFC", "CSV", "LAS",
+  "LCG", "HHV", "VCG", "FCN", "C4G", "DPG", "HBC", "CTD",
+  "VHC", "ANV", "IDI", "FMC", "CMX",
+  "GMD", "HAH", "VSC", "VIP",
+  "GVR", "PHR", "DPR", "DRI",
+  "TNG", "MSH", "VGT", "GIL",
+  "GEX", "GEE", "PC1", "POW", "REE", "TV2",
+  "HAG", "DBC", "BAF", "PAN", "LTG", "VLC",
+  "VJC", "HVN", "ACV", "BMP", "NTP", "DHG", "TRA"
+]

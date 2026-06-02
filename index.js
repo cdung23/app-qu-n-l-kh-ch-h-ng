@@ -136,7 +136,7 @@ Bạn chỉ được trả ra duy nhất 1 đoạn văn theo đúng cấu trúc 
 # DỮ LIỆU ĐẦU VÀO
 Khách hàng hỏi về mã ${ticker.toUpperCase()}: "${question}"`;
 
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`, {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'

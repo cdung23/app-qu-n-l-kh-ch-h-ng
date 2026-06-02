@@ -116,6 +116,16 @@ targetUsername.addEventListener('keypress', (e) => {
     }
 });
 
+// Hàm dịch nhãn phân loại sang tiếng Việt
+function getScoreLabelVi(score) {
+    if (!score) return '';
+    const upper = score.toUpperCase();
+    if (upper === 'HOT') return 'NÓNG';
+    if (upper === 'WARM') return 'ẤM';
+    if (upper === 'COLD') return 'LẠNH';
+    return score;
+}
+
 // Cập nhật số lượng leads
 function updateLeadsCount() {
     leadsCount.innerText = leads.length;
@@ -129,7 +139,7 @@ function renderLeadCard(lead, atStart = false) {
     card.setAttribute('onclick', `selectLead('${lead.id}')`);
     
     const scoreBadgeHtml = lead.leadScore 
-        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${lead.leadScore}</span>` 
+        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${getScoreLabelVi(lead.leadScore)}</span>` 
         : '';
         
     const statusBadgeHtml = lead.status && lead.status !== 'Chưa nhắn KH'
@@ -177,7 +187,7 @@ function updateLeadCardStatus(leadId, status) {
     if (!lead) return;
     
     const scoreBadgeHtml = lead.leadScore 
-        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${lead.leadScore}</span>` 
+        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${getScoreLabelVi(lead.leadScore)}</span>` 
         : '';
         
     const statusBadgeHtml = status && status !== 'Chưa nhắn KH'
@@ -222,7 +232,7 @@ window.selectLead = function(id) {
     const detHotBadge = document.getElementById('detHotBadge');
     if (detHotBadge) {
         if (lead.leadScore) {
-            detHotBadge.innerText = lead.leadScore;
+            detHotBadge.innerText = getScoreLabelVi(lead.leadScore);
             detHotBadge.className = `score-badge badge-${lead.leadScore.toLowerCase()}`;
             detHotBadge.style.display = 'inline-flex';
         } else {

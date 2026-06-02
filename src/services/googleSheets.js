@@ -60,8 +60,9 @@ export async function appendToGoogleSheet(rowData) {
                     profileLink: rowData[4],
                     ticker: rowData[5],
                     comment: rowData[6],
-                    advice: rowData[7], // Gửi đúng trường advice
-                    status: rowData[8]  // Gửi đúng trường status
+                    advice: rowData[7],
+                    status: rowData[7],     // Tương thích ngược: Apps Script cũ lấy status làm cột 8
+                    leadStatus: rowData[8] // Apps Script mới lấy leadStatus làm cột 9
                 })
             });
             const text = await response.text();

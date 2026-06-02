@@ -442,11 +442,7 @@ const monitoredChannelsPath = path.join(__dirname, 'monitored_channels.json');
 
 // Tạo file monitored_channels.json mẫu nếu chưa tồn tại
 if (!fs.existsSync(monitoredChannelsPath)) {
-    const defaultChannels = [
-        "nguyen.thuan.invest",
-        "minhvuongstock",
-        "luan.tapve"
-    ];
+    const defaultChannels = [];
     fs.writeFileSync(monitoredChannelsPath, JSON.stringify(defaultChannels, null, 2), 'utf8');
 }
 

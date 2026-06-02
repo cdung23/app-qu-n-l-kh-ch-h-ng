@@ -116,16 +116,6 @@ targetUsername.addEventListener('keypress', (e) => {
     }
 });
 
-// Hàm dịch nhãn phân loại sang tiếng Việt
-function getScoreLabelVi(score) {
-    if (!score) return '';
-    const upper = score.toUpperCase();
-    if (upper === 'HOT') return 'NÓNG';
-    if (upper === 'WARM') return 'ẤM';
-    if (upper === 'COLD') return 'LẠNH';
-    return score;
-}
-
 // Cập nhật số lượng leads
 function updateLeadsCount() {
     leadsCount.innerText = leads.length;
@@ -138,8 +128,19 @@ function renderLeadCard(lead, atStart = false) {
     card.id = `card-${lead.id}`;
     card.setAttribute('onclick', `selectLead('${lead.id}')`);
     
+    let scoreClass = 'warm';
+    let scoreText = 'ẤM';
+    const upperScore = (lead.leadScore || '').toUpperCase();
+    if (upperScore === 'HOT' || upperScore === 'NÓNG') {
+        scoreClass = 'hot';
+        scoreText = 'NÓNG';
+    } else if (upperScore === 'COLD' || upperScore === 'LẠNH') {
+        scoreClass = 'cold';
+        scoreText = 'LẠNH';
+    }
+    
     const scoreBadgeHtml = lead.leadScore 
-        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${getScoreLabelVi(lead.leadScore)}</span>` 
+        ? `<span class="score-badge badge-${scoreClass}">${scoreText}</span>` 
         : '';
         
     const statusBadgeHtml = lead.status && lead.status !== 'Chưa nhắn KH'
@@ -186,8 +187,19 @@ function updateLeadCardStatus(leadId, status) {
     const lead = leads.find(l => l.id === leadId);
     if (!lead) return;
     
+    let scoreClass = 'warm';
+    let scoreText = 'ẤM';
+    const upperScore = (lead.leadScore || '').toUpperCase();
+    if (upperScore === 'HOT' || upperScore === 'NÓNG') {
+        scoreClass = 'hot';
+        scoreText = 'NÓNG';
+    } else if (upperScore === 'COLD' || upperScore === 'LẠNH') {
+        scoreClass = 'cold';
+        scoreText = 'LẠNH';
+    }
+    
     const scoreBadgeHtml = lead.leadScore 
-        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${getScoreLabelVi(lead.leadScore)}</span>` 
+        ? `<span class="score-badge badge-${scoreClass}">${scoreText}</span>` 
         : '';
         
     const statusBadgeHtml = status && status !== 'Chưa nhắn KH'
@@ -232,8 +244,18 @@ window.selectLead = function(id) {
     const detHotBadge = document.getElementById('detHotBadge');
     if (detHotBadge) {
         if (lead.leadScore) {
-            detHotBadge.innerText = getScoreLabelVi(lead.leadScore);
-            detHotBadge.className = `score-badge badge-${lead.leadScore.toLowerCase()}`;
+            let scoreClass = 'warm';
+            let scoreText = 'ẤM';
+            const upperScore = lead.leadScore.toUpperCase();
+            if (upperScore === 'HOT' || upperScore === 'NÓNG') {
+                scoreClass = 'hot';
+                scoreText = 'NÓNG';
+            } else if (upperScore === 'COLD' || upperScore === 'LẠNH') {
+                scoreClass = 'cold';
+                scoreText = 'LẠNH';
+            }
+            detHotBadge.innerText = scoreText;
+            detHotBadge.className = `score-badge badge-${scoreClass}`;
             detHotBadge.style.display = 'inline-flex';
         } else {
             detHotBadge.style.display = 'none';

@@ -21,9 +21,9 @@ export function buildTelegramMessageText(leadData, adviceText, isSent = false) {
     const safeComment = escapeHtml(leadData.comment);
     const safeAdvice = escapeHtml(adviceText);
     
-    let scoreIcon = '🟡 ẤM (Theo dõi)';
-    if (leadData.leadScore === 'HOT') scoreIcon = '🔴 NÓNG (Gấp!)';
-    else if (leadData.leadScore === 'COLD') scoreIcon = '🔵 LẠNH (Bình thường)';
+    let scoreIcon = '🟡 ẤM';
+    if (leadData.leadScore === 'NÓNG' || leadData.leadScore === 'HOT') scoreIcon = '🔴 NÓNG (Ưu tiên cao!)';
+    else if (leadData.leadScore === 'LẠNH' || leadData.leadScore === 'COLD') scoreIcon = '🔵 LẠNH';
 
     const statusLine = isSent 
         ? `\n━━━━━━━━━━━━━━━━━━\n✅ <b>Trạng thái: Đã nhắn khách thành công</b>` 

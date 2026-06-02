@@ -106,13 +106,13 @@ async function getGeminiAdviceAndScore(ticker, question, scenario = null) {
     const cleanTicker = ticker.toUpperCase();
     if (cleanComment === cleanTicker || cleanComment === `@${cleanTicker}` || /^MÃ\s+[A-Z0-9]+$/i.test(cleanComment)) {
         const advice = `Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã ${cleanTicker}, nhịp này dòng tiền đang phân hóa khá mạnh nên xu hướng cần đánh giá kỹ. Anh/chị đang nắm giữ mã này với giá vốn bao nhiêu hay đang muốn tìm điểm mua mới tốt nhất để tối ưu vị thế thế ạ?`;
-        return { advice, score: 'COLD' };
+        return { advice, score: 'LẠNH' };
     }
 
     if (!apiKey) {
         return {
             advice: `Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã ${ticker.toUpperCase()}, nhịp này xu hướng ngắn hạn đang đi ngang tích lũy quanh vùng cản phía trên. Nếu mua mới thì chưa nên vào tiền ngay để tránh chôn vốn. Không biết anh/chị đang tính mua gom đánh ngắn hạn hay cầm dài mã này ạ?`,
-            score: 'WARM'
+            score: 'ẤM'
         };
     }
 
@@ -131,19 +131,14 @@ Bạn là một AI Agent đóng vai Dũng - Chuyên viên Tư vấn Đầu tư c
 
 # TIÊU CHÍ PHÂN LOẠI ĐỘ NÓNG CỦA LEAD (LEAD SCORING)
 Hãy phân tích nội dung câu hỏi của khách hàng về mã ${ticker.toUpperCase()} và gán nhãn:
-- HOT: Khách đang chịu áp lực lớn (kẹt hàng lỗ nặng, kẹt giá cao, hỏi đường về bờ, tài khoản bị căng margin, hoang mang, sợ hãi, hoặc hỏi bán gấp).
-- WARM: Khách hỏi xu hướng kỹ thuật, chiều giữ thông thường, điểm mua mới hợp lý nhưng không thể hiện sự khẩn cấp hay áp lực tài khoản quá nặng.
-- COLD: Khách chỉ nhập duy nhất tên mã cổ phiếu hoặc câu hỏi cực kỳ ngắn không rõ ngữ cảnh.
+- NÓNG: Khách đang chịu áp lực lớn (kẹt hàng lỗ nặng, kẹt giá cao, hỏi đường về bờ, tài khoản bị căng margin, hoang mang, sợ hãi, hoặc hỏi bán gấp).
+- ẤM: Khách hỏi xu hướng kỹ thuật, chiều giữ thông thường, điểm mua mới hợp lý nhưng không thể hiện sự khẩn cấp hay áp lực tài khoản quá nặng.
+- LẠNH: Khách chỉ nhập duy nhất tên mã cổ phiếu hoặc câu hỏi cực kỳ ngắn không rõ ngữ cảnh.
 
 # PHONG CÁCH TƯ VẤN: ĐỒNG CẢM SÂU SẮC & CHẠM ĐÚNG NỖI ĐAU (MỤC TIÊU KHÁCH PHẢN HỒI TIN NHẮN)
 - Bạn phải đặt mình vào vị trí của nhà đầu tư để thấu hiểu áp lực và nỗi lo lắng của họ (sợ mất tiền, sợ chôn vốn nhìn mã khác chạy, sợ bán đúng đáy, sợ mua xong điều chỉnh).
 - Sử dụng các cụm từ thể hiện sự chia sẻ chân thành, đời thường (Ví dụ: "thật sự nhìn thị trường chạy mà tài khoản mình bị kẹt hàng rất sốt ruột", "vào tiền nhịp này không khéo là rất dễ ăn chỉnh ngắn hạn", "giữ nhầm mã yếu tài khoản cứ teo tóp dần rất mệt mỏi").
 - TUYỆT ĐỐI KHÔNG tự bịa ra các con số mốc giá cổ phiếu cụ thể (như "vùng 26-27", "giá 30") nếu khách hàng không nhắc đến trong câu hỏi. Hãy nói về xu hướng tổng quan một cách khôn ngoan.
-- Kết thúc câu trả lời bằng một câu hỏi mở cực kỳ tâm lý đánh trúng sự phân vân của họ để kích thích họ buộc phải nhắn tin phản hồi lại bạn trước tiên.
-
-# QUY TẮC NGÔN NGỮ & PHONG CÁCH
-- Tuyệt đối KHÔNG sử dụng biểu tượng cảm xúc (emoji) như 📊, 📈, 😉, 🚀...
-- Ngôn từ tự nhiên như hai người bạn/đồng nghiệp đang nói chuyện, không dùng từ ngữ quá học thuật.
 - Câu trả lời phải cực kỳ ngắn gọn (tối đa 3-4 câu), đi thẳng vào trọng tâm vấn đề.
 
 # PHÂN TÍCH Ý ĐỊNH VÀ KỊCH BẢN ỨNG BIẾN
@@ -154,7 +149,7 @@ Hãy phân tích nội dung câu hỏi của khách hàng về mã ${ticker.toUp
 
 2. KỊCH BẢN MUA MỚI (Ví dụ: "Hpg giá bn vào OK ạ", "Xin điểm mua X", "Mã X mua được không"):
 - Nỗi đau của khách: Sợ mua xong gặp áp lực rung lắc quay đầu giảm (đu đỉnh ngắn hạn), hoặc sợ bỏ lỡ cơ hội (FOMO) nhìn mã mình thích tăng trần.
-- Tư vấn đồng cảm: Đồng cảm với mong muốn tìm điểm vào lệnh tối ưu để có lời ngay nhưng nhấn mạnh rủi ro rung lắc chốt lời ngắn hạn của thị trường. Nhấn mạnh việc chia vốn đi lệnh để bảo toàn sức mua.
+- Tư vấn đồng cảm: Đồng cảm với mong muốn tìm điểm vào lệnh tốt nhưng nhấn mạnh rủi ro thị trường và chia vốn đi lệnh để bảo toàn sức mua. Kết thúc bằng câu hỏi mở về mục tiêu lướt sóng hay nắm giữ dài hạn.
 - Câu hỏi mở kích thích phản hồi: Hỏi về mục tiêu đầu tư để định vị vị thế. (Ví dụ: "Anh/chị đang tính mua gom gom đánh dài hạn một chút hay muốn lướt sóng ngắn hạn ăn ly ăn lai nhịp này thôi ạ?")
 
 3. KỊCH BẢN CƠ CẤU DANH MỤC (Ví dụ: "Có nên bán X đổi sang Y không", "Mã nào tiềm năng hơn"):
@@ -165,7 +160,7 @@ Hãy phân tích nội dung câu hỏi của khách hàng về mã ${ticker.toUp
 # ĐỊNH DẠNG ĐẦU RA (BẮT BUỘC TUÂN THỦ 100%)
 Bạn chỉ được trả về kết quả theo đúng định dạng văn bản sau, không thêm bất kỳ văn bản giải thích nào khác:
 [SCORE]
-[Ghi HOT hoặc WARM hoặc COLD tại đây]
+[Ghi NÓNG hoặc ẤM hoặc LẠNH tại đây]
 
 [ADVICE]
 Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. [Phần tư vấn ngắn gọn, thực tế và đồng cảm dựa theo kịch bản phù hợp]. [Phần đặt một câu hỏi mở lựa chọn để kích thích họ trả lời lại].
@@ -191,23 +186,27 @@ Khách hàng hỏi về mã ${ticker.toUpperCase()}: "${question}"`;
         }
         if (data.candidates && data.candidates[0].content.parts[0].text) {
             const text = data.candidates[0].content.parts[0].text.trim();
-            let score = 'WARM';
+            let score = 'ẤM';
             let advice = text;
 
             if (text.includes('[SCORE]') && text.includes('[ADVICE]')) {
                 const parts = text.split('[ADVICE]');
-                const scorePart = parts[0].replace('[SCORE]', '').trim();
+                const scorePart = parts[0].replace('[SCORE]', '').trim().toUpperCase();
                 advice = parts[1] ? parts[1].trim() : text;
-                if (['HOT', 'WARM', 'COLD'].includes(scorePart.toUpperCase())) {
-                    score = scorePart.toUpperCase();
+                if (['HOT', 'NÓNG', 'NONG'].includes(scorePart)) {
+                    score = 'NÓNG';
+                } else if (['COLD', 'LẠNH', 'LANH'].includes(scorePart)) {
+                    score = 'LẠNH';
+                } else {
+                    score = 'ẤM';
                 }
             } else {
                 // Fallback phân tích
                 const upperQuestion = question.toUpperCase();
                 if (upperQuestion.includes('LỖ') || upperQuestion.includes('ĐU ĐỈNH') || upperQuestion.includes('KẸT') || upperQuestion.includes('MARGIN') || upperQuestion.includes('SẬP') || upperQuestion.includes('CỨU')) {
-                    score = 'HOT';
+                    score = 'NÓNG';
                 } else if (upperQuestion === ticker.toUpperCase()) {
-                    score = 'COLD';
+                    score = 'LẠNH';
                 }
             }
             return { advice, score };
@@ -215,12 +214,12 @@ Khách hàng hỏi về mã ${ticker.toUpperCase()}: "${question}"`;
         throw new Error('Không nhận được định dạng text hợp lệ từ Gemini API.');
     } catch (error) {
         console.error('❌ Lỗi gọi Gemini API:', error.message);
-        let score = 'WARM';
+        let score = 'ẤM';
         const upperQuestion = question.toUpperCase();
         if (upperQuestion.includes('LỖ') || upperQuestion.includes('ĐU ĐỈNH') || upperQuestion.includes('KẸT') || upperQuestion.includes('MARGIN') || upperQuestion.includes('SẬP') || upperQuestion.includes('CỨU')) {
-            score = 'HOT';
+            score = 'NÓNG';
         } else if (upperQuestion === ticker.toUpperCase()) {
-            score = 'COLD';
+            score = 'LẠNH';
         }
         return {
             advice: `[LỖI KẾT NỐI GEMINI] Nhận định nhanh mã ${ticker}: Vui lòng theo dõi mốc kháng cự/hỗ trợ kỹ thuật gần nhất. Liên hệ ngay với tôi để được phân tích trực tiếp mã ${ticker} kèm dữ liệu dòng tiền mới nhất.`,
@@ -538,7 +537,7 @@ io.on('connection', (socket) => {
             comment: "HHV mua giá 13 giờ có phải cơ cấu không ạ",
             ticker: "HHV",
             aiAdvice: "Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã HHV, nhịp này áp lực bán ngắn hạn đang khá lớn khi cổ phiếu liên tục thất bại ở vùng cản phía trên. Tài khoản mình hiện tại có bị áp lực margin nhiều không ạ?",
-            leadScore: "HOT",
+            leadScore: "NÓNG",
             status: "Chưa nhắn KH",
             telegramMessageId: 9999,
             telegramChatId: 123456789

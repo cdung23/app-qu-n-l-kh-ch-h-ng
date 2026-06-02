@@ -81,6 +81,20 @@ socket.on('aiAdvice', (data) => {
     }
 });
 
+// Lắng nghe sự kiện trạng thái lead thay đổi (từ Web hoặc Telegram)
+socket.on('leadStatusUpdated', (data) => {
+    const lead = leads.find(l => l.id === data.leadId);
+    if (lead) {
+        lead.status = data.status;
+    }
+    updateLeadCardStatus(data.leadId, data.status);
+    
+    if (selectedLeadId === data.leadId) {
+        btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
+        btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)'; // Màu cam/vàng chỉ thị đã nhắn
+    }
+});
+
 // Xử lý sự kiện nhấn nút "Thêm phòng quét"
 connectBtn.addEventListener('click', () => {
     const username = targetUsername.value.trim().replace('@', '');
@@ -114,14 +128,26 @@ function renderLeadCard(lead, atStart = false) {
     card.id = `card-${lead.id}`;
     card.setAttribute('onclick', `selectLead('${lead.id}')`);
     
+    const scoreBadgeHtml = lead.leadScore 
+        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${lead.leadScore}</span>` 
+        : '';
+        
+    const statusBadgeHtml = lead.status && lead.status !== 'Chưa nhắn KH'
+        ? `<span class="status-badge" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600;">${lead.status}</span>`
+        : '';
+
     card.innerHTML = `
         <div class="lead-header">
             <div class="user-info">
                 <span class="user-name">${lead.nickname}</span>
                 <span class="user-id">@${lead.uniqueId}</span>
             </div>
-            <div class="lead-meta">
-                <span class="ticker-badge">${lead.ticker}</span>
+            <div class="lead-meta" style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+                <div style="display: flex; gap: 4px; align-items: center;">
+                    ${statusBadgeHtml}
+                    ${scoreBadgeHtml}
+                    <span class="ticker-badge">${lead.ticker}</span>
+                </div>
                 <span class="timestamp">${lead.timeOnly}</span>
             </div>
         </div>
@@ -140,6 +166,35 @@ function renderLeadCard(lead, atStart = false) {
     setTimeout(() => {
         card.classList.remove('new');
     }, 5000);
+}
+
+// Cập nhật trạng thái thẻ Lead trên sidebar
+function updateLeadCardStatus(leadId, status) {
+    const card = document.getElementById(`card-${leadId}`);
+    if (!card) return;
+    
+    const lead = leads.find(l => l.id === leadId);
+    if (!lead) return;
+    
+    const scoreBadgeHtml = lead.leadScore 
+        ? `<span class="score-badge badge-${lead.leadScore.toLowerCase()}">${lead.leadScore}</span>` 
+        : '';
+        
+    const statusBadgeHtml = status && status !== 'Chưa nhắn KH'
+        ? `<span class="status-badge" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600;">${status}</span>`
+        : '';
+
+    const leadMeta = card.querySelector('.lead-meta');
+    if (leadMeta) {
+        leadMeta.innerHTML = `
+            <div style="display: flex; gap: 4px; align-items: center;">
+                ${statusBadgeHtml}
+                ${scoreBadgeHtml}
+                <span class="ticker-badge">${lead.ticker}</span>
+            </div>
+            <span class="timestamp">${lead.timeOnly}</span>
+        `;
+    }
 }
 
 // Chọn lead để hiển thị chi tiết
@@ -163,8 +218,61 @@ window.selectLead = function(id) {
     detQuestion.innerText = lead.comment;
     detTickerBadge.innerText = lead.ticker;
 
+    // Hiển thị badge độ nóng chi tiết
+    const detHotBadge = document.getElementById('detHotBadge');
+    if (detHotBadge) {
+        if (lead.leadScore) {
+            detHotBadge.innerText = lead.leadScore;
+            detHotBadge.className = `score-badge badge-${lead.leadScore.toLowerCase()}`;
+            detHotBadge.style.display = 'inline-flex';
+        } else {
+            detHotBadge.style.display = 'none';
+        }
+    }
+
+    // Thiết lập trạng thái nút chat
+    if (lead.status === 'Đã nhắn KH') {
+        btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
+        btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
+    } else {
+        btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh`;
+        btnOpenTiktok.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+    }
+
+    // Gắn sự kiện Copy & Chat nhanh
     btnOpenTiktok.onclick = () => {
+        const adviceText = lead.aiAdvice || `Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Em thấy anh/chị đang quan tâm mã ${lead.ticker}...`;
+        
+        // Copy vào Clipboard
+        navigator.clipboard.writeText(adviceText).then(() => {
+            showToast('Đã copy tư vấn & mở TikTok chat!');
+        }).catch(err => {
+            console.error('Không thể copy:', err);
+        });
+
+        // Mở TikTok
         window.open(`https://www.tiktok.com/@${lead.uniqueId}`, '_blank');
+
+        // Gọi API cập nhật trạng thái lên Sheets
+        fetch(`/api/leads/${lead.id}/status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status: 'Đã nhắn KH' })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                lead.status = 'Đã nhắn KH';
+                updateLeadCardStatus(lead.id, 'Đã nhắn KH');
+                btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
+                btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
+            }
+        })
+        .catch(err => {
+            console.error('Lỗi cập nhật trạng thái:', err);
+        });
     };
 
     if (lead.aiAdvice) {

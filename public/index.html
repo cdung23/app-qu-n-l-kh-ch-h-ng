@@ -382,6 +382,38 @@
             box-shadow: 0 2px 6px rgba(59, 130, 246, 0.2);
         }
 
+        /* Nhãn phân loại mức độ tiềm năng (Lead Scoring) */
+        .score-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .badge-hot {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            color: #f87171;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.1);
+        }
+
+        .badge-warm {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            color: #fbbf24;
+        }
+
+        .badge-cold {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            color: #60a5fa;
+        }
+
         .lead-room-source {
             font-size: 11px;
             color: var(--text-muted);
@@ -670,7 +702,10 @@
             <div id="detailPanel" class="detail-panel">
                 <div class="detail-header">
                     <div class="detail-user">
-                        <h3 id="detName">Tên Khách Hàng</h3>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                            <h3 id="detName">Tên Khách Hàng</h3>
+                            <span id="detHotBadge" class="score-badge" style="display: none;">WARM</span>
+                        </div>
                         <div class="detail-user-meta">
                             <a id="detProfileLink" href="#" target="_blank">
                                 <i class="fa-brands fa-tiktok"></i>
@@ -684,8 +719,8 @@
                         </div>
                     </div>
                     <div class="detail-actions">
-                        <button id="btnOpenTiktok" class="btn">
-                            <i class="fa-brands fa-tiktok"></i> Tiếp cận & Chat
+                        <button id="btnOpenTiktok" class="btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                            <i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh
                         </button>
                     </div>
                 </div>

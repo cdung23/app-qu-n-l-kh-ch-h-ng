@@ -52,6 +52,7 @@ export async function appendToGoogleSheet(rowData) {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
+                    action: 'append',
                     timeStr: rowData[0],
                     room: rowData[1],
                     nickname: rowData[2],
@@ -59,7 +60,8 @@ export async function appendToGoogleSheet(rowData) {
                     profileLink: rowData[4],
                     ticker: rowData[5],
                     comment: rowData[6],
-                    status: rowData[7]
+                    advice: rowData[7], // Gửi đúng trường advice
+                    status: rowData[8]  // Gửi đúng trường status
                 })
             });
             const text = await response.text();
@@ -79,7 +81,7 @@ export async function appendToGoogleSheet(rowData) {
     try {
         await sheets.spreadsheets.values.append({
             spreadsheetId,
-            range: 'Sheet1!A:H',
+            range: 'Sheet1!A:I', // Quét đến cột I
             valueInputOption: 'USER_ENTERED',
             requestBody: {
                 values: [rowData]
@@ -92,3 +94,82 @@ export async function appendToGoogleSheet(rowData) {
         return false;
     }
 }
+
+/**
+ * Cập nhật trạng thái của lead trên Google Sheets thành "Đã nhắn KH"
+ */
+export async function updateGoogleSheetStatus(uniqueId, ticker, status) {
+    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+
+    if (webhookUrl) {
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    action: 'updateStatus',
+                    uniqueId,
+                    ticker,
+                    status
+                })
+            });
+            const text = await response.text();
+            console.log(`🚀 [Google Sheets Webhook] Yêu cầu cập nhật trạng thái cho @${uniqueId} (${ticker}) -> ${status}. Phản hồi: ${text}`);
+            return true;
+        } catch (error) {
+            console.error('❌ Lỗi cập nhật trạng thái qua Google Sheets Webhook:', error.message);
+            return false;
+        }
+    }
+
+    if (!sheets || !spreadsheetId) {
+        return false;
+    }
+
+    try {
+        // Đọc dữ liệu từ Sheet để tìm dòng cần sửa
+        const response = await sheets.spreadsheets.values.get({
+            spreadsheetId,
+            range: 'Sheet1!A:I',
+        });
+        const rows = response.data.values;
+        if (!rows || rows.length === 0) {
+            console.log('ℹ️ Không tìm thấy dòng nào trên Google Sheet.');
+            return false;
+        }
+
+        // Tìm dòng khớp (Duyệt ngược từ cuối để lấy dòng mới nhất)
+        let targetRowIndex = -1;
+        for (let i = rows.length - 1; i >= 0; i--) {
+            const row = rows[i];
+            // Cột D (index 3) là uniqueId (TikTok ID), Cột F (index 5) là ticker
+            if (row[3] === uniqueId && row[5] === ticker) {
+                targetRowIndex = i + 1; // Google Sheets là 1-indexed
+                break;
+            }
+        }
+
+        if (targetRowIndex !== -1) {
+            // Cập nhật cột I (cột thứ 9)
+            await sheets.spreadsheets.values.update({
+                spreadsheetId,
+                range: `Sheet1!I${targetRowIndex}`,
+                valueInputOption: 'USER_ENTERED',
+                requestBody: {
+                    values: [[status]]
+                }
+            });
+            console.log(`🚀 [Google Sheets API] Đã cập nhật trạng thái dòng ${targetRowIndex} cho @${uniqueId} (${ticker}) -> ${status}`);
+            return true;
+        } else {
+            console.log(`⚠️ Không tìm thấy dòng khớp với @${uniqueId} và mã ${ticker} trên Google Sheet.`);
+            return false;
+        }
+    } catch (error) {
+        console.error('❌ Lỗi cập nhật trạng thái trên Google Sheets API:', error.message);
+        return false;
+    }
+}
+

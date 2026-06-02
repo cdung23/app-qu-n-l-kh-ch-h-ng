@@ -53,6 +53,58 @@ const activeConnections = new Map();
 
 // Lưu các lead tạm thời trong bộ nhớ để phục vụ AI
 const leadsMemory = new Map();
+const leadsMemoryFilePath = path.join(__dirname, 'leads_memory.json');
+
+// Khôi phục leads từ đĩa vào RAM khi khởi động
+function loadLeadsMemoryFromDisk() {
+    if (fs.existsSync(leadsMemoryFilePath)) {
+        try {
+            const raw = fs.readFileSync(leadsMemoryFilePath, 'utf8');
+            const obj = JSON.parse(raw);
+            for (const [key, val] of Object.entries(obj)) {
+                leadsMemory.set(key, val);
+            }
+            console.log(`📁 Đã khôi phục ${leadsMemory.size} leads từ bộ nhớ đĩa leads_memory.json vào RAM.`);
+        } catch (e) {
+            console.error('❌ Lỗi khôi phục leads_memory.json:', e.message);
+        }
+    }
+}
+
+// Lưu leads từ RAM xuống đĩa
+function saveLeadsMemoryToDisk() {
+    try {
+        const obj = Object.fromEntries(leadsMemory);
+        fs.writeFileSync(leadsMemoryFilePath, JSON.stringify(obj, null, 2), 'utf8');
+    } catch (e) {
+        console.error('❌ Lỗi lưu leads_memory.json:', e.message);
+    }
+}
+
+// Gọi khôi phục bộ nhớ ngay khi khởi động
+loadLeadsMemoryFromDisk();
+
+// Khởi tạo lead test mặc định phục vụ kiểm thử nếu bộ nhớ chưa có
+const testLeadId = "test_lead_12345";
+if (!leadsMemory.has(testLeadId)) {
+    leadsMemory.set(testLeadId, {
+        id: testLeadId,
+        timeStr: new Date().toLocaleString('vi-VN'),
+        timeOnly: new Date().toLocaleTimeString('vi-VN'),
+        room: "nguyen.thuan.invest",
+        nickname: "Nguyễn Văn Test",
+        uniqueId: "test_user_99",
+        profileLink: "https://www.tiktok.com/@test_user_99",
+        comment: "HHV mua giá 13 giờ có phải cơ cấu không ạ",
+        ticker: "HHV",
+        aiAdvice: "Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã HHV, nhịp này áp lực bán ngắn hạn đang khá lớn khi cổ phiếu liên tục thất bại ở vùng cản phía trên. Tài khoản mình hiện tại có bị áp lực margin nhiều không ạ?",
+        leadScore: "NÓNG",
+        status: "Chưa nhắn KH",
+        telegramMessageId: 9999,
+        telegramChatId: 123456789
+    });
+    saveLeadsMemoryToDisk();
+}
 
 // Map lưu trữ thời gian hỏi của người dùng tránh trùng lặp tin nhắn trong 5 phút
 // Map<uniqueId_ticker, timestamp>
@@ -277,6 +329,7 @@ function setupChatListener(connection, cleanUsername) {
             };
 
             leadsMemory.set(leadId, leadData);
+            saveLeadsMemoryToDisk();
 
             const rowData = [
                 timeStr,
@@ -326,6 +379,7 @@ app.post('/api/leads/:id/status', express.json(), async (req, res) => {
     }
     
     lead.status = status;
+    saveLeadsMemoryToDisk();
     console.log(`💼 Cập nhật trạng thái lead @${lead.uniqueId} sang: ${status}`);
     
     // Cập nhật lên Google Sheet
@@ -392,6 +446,7 @@ app.post('/telegram-webhook', express.json(), async (req, res) => {
 
     if (action === 'sent') {
         lead.status = 'Đã nhắn KH';
+        saveLeadsMemoryToDisk();
         await updateGoogleSheetStatus(lead.uniqueId, lead.ticker, 'Đã nhắn KH');
         
         const newText = buildTelegramMessageText(lead, lead.aiAdvice, true);
@@ -426,6 +481,7 @@ app.post('/telegram-webhook', express.json(), async (req, res) => {
         const { advice, score } = await getGeminiAdviceAndScore(lead.ticker, lead.comment, scenario);
         lead.aiAdvice = advice;
         if (score) lead.leadScore = score;
+        saveLeadsMemoryToDisk();
 
         // Cập nhật lại tin nhắn Telegram với nội dung mới
         const newText = buildTelegramMessageText(lead, advice, false);
@@ -519,29 +575,12 @@ async function registerTelegramWebhook() {
 io.on('connection', (socket) => {
     console.log('🔌 Thiết bị tư vấn đã kết nối với Dashboard Server.');
 
-    // Thêm lead test phục vụ kiểm thử và hiển thị ban đầu
-    const testLeadId = "test_lead_12345";
-    if (!leadsMemory.has(testLeadId)) {
-        leadsMemory.set(testLeadId, {
-            id: testLeadId,
-            timeStr: new Date().toLocaleString('vi-VN'),
-            timeOnly: new Date().toLocaleTimeString('vi-VN'),
-            room: "nguyen.thuan.invest",
-            nickname: "Nguyễn Văn Test",
-            uniqueId: "test_user_99",
-            profileLink: "https://www.tiktok.com/@test_user_99",
-            comment: "HHV mua giá 13 giờ có phải cơ cấu không ạ",
-            ticker: "HHV",
-            aiAdvice: "Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã HHV, nhịp này áp lực bán ngắn hạn đang khá lớn khi cổ phiếu liên tục thất bại ở vùng cản phía trên. Tài khoản mình hiện tại có bị áp lực margin nhiều không ạ?",
-            leadScore: "NÓNG",
-            status: "Chưa nhắn KH",
-            telegramMessageId: 9999,
-            telegramChatId: 123456789
-        });
-    }
-
     // Gửi lead test này cho client hiển thị ngay
-    socket.emit('newLead', leadsMemory.get(testLeadId));
+    const testLeadId = "test_lead_12345";
+    const testLead = leadsMemory.get(testLeadId);
+    if (testLead) {
+        socket.emit('newLead', testLead);
+    }
 
     // Gửi danh sách các phòng đang quét hiện tại cho client vừa kết nối
     socket.emit('roomsStatus', { rooms: Array.from(activeConnections.keys()) });
@@ -606,6 +645,7 @@ io.on('connection', (socket) => {
             
             lead.aiAdvice = advice;
             if (score) lead.leadScore = score;
+            saveLeadsMemoryToDisk();
             socket.emit('aiAdvice', { leadId, advice });
         }
     });

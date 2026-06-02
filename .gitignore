@@ -3,3 +3,4 @@ node_modules/
 leads_questions.csv
 *.log
 .DS_Store
+leads_memory.json

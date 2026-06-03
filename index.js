@@ -149,26 +149,49 @@ function saveLeadToCsv(rowData) {
     }
 }
 
+// Phán đoán giới tính từ nickname TikTok
+function detectGender(nickname) {
+    if (!nickname) return 'anh/chị';
+    const name = nickname.toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .trim();
+    const femaleWords = ['chi', 'be', 'ga', 'linh', 'huong', 'mai', 'lan', 'thu', 'ngoc', 'trang', 'hang', 'hoa', 'thuy', 'nhung', 'oanh', 'phuong', 'loan', 'tuyet', 'hanh', 'thao', 'dieu', 'ly', 'na', 'thi', 'vy', 'hien', 'nhi', 'yen', 'my', 'khanh', 'tram', 'ngan', 'quynh', 'hong', 'xuan', 'nu', 'girl', 'co', 'ba', 'ms', 'miss'];
+    const maleWords = ['anh', 'ong', 'bac', 'chu', 'trai', 'boy', 'bro', 'man', 'mr', 'sir', 'minh', 'hung', 'tuan', 'nam', 'duc', 'long', 'khoa', 'tai', 'phuc', 'dung', 'cuong', 'manh', 'kien', 'tien', 'quang', 'huy', 'hai', 'viet', 'lam', 'son', 'trung', 'dat', 'quan', 'binh', 'hieu', 'sang', 'phat', 'khang', 'bao', 'thinh', 'nhan'];
+    const words = name.split(/\s+/);
+    let f = 0, m = 0;
+    for (const w of words) {
+        if (femaleWords.includes(w)) f++;
+        if (maleWords.includes(w)) m++;
+    }
+    if (f > m) return 'chị';
+    if (m > f) return 'anh';
+    return 'anh/chị';
+}
+
 // Gọi Gemini API để lấy gợi ý tư vấn và phân loại độ nóng của lead (Lead Scoring)
-async function getGeminiAdviceAndScore(ticker, question, scenario = null) {
+async function getGeminiAdviceAndScore(ticker, question, scenario = null, nickname = '') {
     const apiKey = process.env.GEMINI_API_KEY;
     
     // Kiểm tra nếu comment chỉ có duy nhất mã chứng khoán (ví dụ: "HPG", "shb")
     const cleanComment = question.trim().toUpperCase();
     const cleanTicker = ticker.toUpperCase();
     if (cleanComment === cleanTicker || cleanComment === `@${cleanTicker}` || /^MÃ\s+[A-Z0-9]+$/i.test(cleanComment)) {
+        // Phán đoán giới tính cơ bản từ nickname để dùng đúng xưng hô
+        const salutation = detectGender(nickname);
         const coldVariants = [
-            `Mã ${cleanTicker} nhịp này nhiều anh chị đang theo dõi lắm — có người đang kẹt hàng chờ về bờ, có người thì đang chờ điểm vào mới. Không biết phía mình đang trong tình huống nào ạ?`,
-            `${cleanTicker} dạo này biến động khiến không ít nhà đầu tư phân vân. Anh/chị đang cầm mã này rồi hay đang tính mua vào ạ?`,
-            `Anh/chị quan tâm ${cleanTicker} — mã này gần đây dòng tiền có tín hiệu thú vị đấy. Mình đang nắm giữ hay muốn canh điểm vào mới ạ?`
+            `Mã ${cleanTicker} nhịp này nhiều ${salutation} đang theo dõi lắm — có người đang kẹt hàng chờ về bờ, có người thì đang chờ điểm vào mới. Không biết phía ${salutation} đang trong tình huống nào ạ?`,
+            `${cleanTicker} dạo này biến động khiến không ít nhà đầu tư phân vân. ${salutation.charAt(0).toUpperCase() + salutation.slice(1)} đang cầm mã này rồi hay đang tính mua vào ạ?`,
+            `${salutation.charAt(0).toUpperCase() + salutation.slice(1)} quan tâm ${cleanTicker} — mã này gần đây dòng tiền có tín hiệu thú vị đấy. Mình đang nắm giữ hay muốn canh điểm vào mới ạ?`
         ];
         const advice = coldVariants[Math.floor(Math.random() * coldVariants.length)];
         return { advice, score: 'LẠNH' };
     }
 
     if (!apiKey) {
+        const salutation = detectGender(nickname);
         return {
-            advice: `Mã ${ticker.toUpperCase()} nhịp này thị trường đang phân hóa mạnh, vào tiền không đúng nhịp rất dễ ăn rung lắc chôn vốn ngắn hạn. Anh/chị đang tính mua mới hay đang giữ sẵn mã này rồi ạ?`,
+            advice: `Mã ${ticker.toUpperCase()} nhịp này thị trường đang phân hóa mạnh, vào tiền không đúng nhịp rất dễ ăn rung lắc chôn vốn ngắn hạn. ${salutation.charAt(0).toUpperCase() + salutation.slice(1)} đang tính mua mới hay đang giữ sẵn mã này rồi ạ?`,
             score: 'ẤM'
         };
     }
@@ -184,42 +207,64 @@ async function getGeminiAdviceAndScore(ticker, question, scenario = null) {
         }
 
         const prompt = `# VAI TRÒ VÀ BẢN SẮC
-Bạn là Dũng — Chuyên viên Tư vấn Đầu tư tại SSI. Phong cách của Dũng: am hiểu chuyên sâu nhưng nói chuyện rất đời thường, gần gũi như người trong nhà, KHÔNG bao giờ nói chuyện kiểu "nhân viên bán hàng đọc kịch bản". Dũng hiểu thị trường, hiểu tâm lý nhà đầu tư và biết đúng lúc nào cần đồng cảm, lúc nào cần hỏi thẳng.
+Bạn là Dũng — Chuyên viên Tư vấn Đầu tư tại SSI. Phong cách: am hiểu chuyên sâu nhưng nói chuyện rất đời thường, gần gũi như người trong nhà, KHÔNG bao giờ nói chuyện kiểu "nhân viên bán hàng đọc kịch bản".
 
-# TIÊU CHÍ PHÂN LOẠI ĐỘ NÓNG CỦA LEAD
-Phân tích câu hỏi về mã ${ticker.toUpperCase()} và gán nhãn:
-- NÓNG: Đang chịu áp lực rõ ràng — kẹt hàng, lỗ nặng, căng margin, hoang mang hỏi cách xử lý, muốn bán gấp, sợ thị trường.
-- ẤM: Quan tâm tích cực — hỏi điểm mua, nhận định xu hướng, xem xét đầu tư nhưng chưa có áp lực lớn.
-- LẠNH: Câu hỏi quá ngắn/mơ hồ, chưa lộ rõ tình huống hay ý định.
+# THÔNG TIN KHÁCH HÀNG
+- Tên hiển thị TikTok: "${nickname || 'Không rõ'}"
+- Bình luận gốc: "${question}"
+- Mã cổ phiếu: ${ticker.toUpperCase()}
 
-# QUY TẮC VÀNG VỀ PHONG CÁCH
-1. **TUYỆT ĐỐI KHÔNG** bắt đầu bằng "Dạ em chào anh/chị em là Dũng bên SSI" — câu này quá công thức, khách nhận ra ngay là script. Hãy đi THẲNG vào vấn đề trước, giới thiệu tên Dũng/SSI có thể để cuối hoặc lồng tự nhiên vào giữa câu.
-2. **KHÔNG lặp lại** cùng một cấu trúc câu hỏi kết thúc (ví dụ đừng luôn hỏi "lướt sóng hay dài hạn"). Hãy SÁNG TẠO dựa trên ngữ cảnh cụ thể của câu hỏi.
-3. **KHÔNG bịa số giá** — tuyệt đối không đưa ra "vùng 25-26", "giá 30" nếu khách không nhắc. Nói về xu hướng, dòng tiền, tâm lý thị trường.
-4. Câu trả lời **ngắn gọn, 3-4 câu** — viết để đọc trên điện thoại, không phải báo cáo.
-5. Câu cuối phải là **câu hỏi mở đúng vào điểm đau** — khiến họ CẢM THẤY cần phải trả lời.
+# BƯỚC 1 — PHÁN ĐOÁN GIỚI TÍNH (BẮT BUỘC)
+Dựa vào tên TikTok và bình luận, xác định xưng hô phù hợp:
+- Nếu khách là **NAM**: dùng "anh" xuyên suốt
+- Nếu khách là **NỮ**: dùng "chị" xuyên suốt  
+- Nếu **KHÔNG RÕ**: dùng "anh/chị"
+
+Gợi ý nhận biết:
+- Tên nữ: Linh, Hương, Mai, Lan, Thu, Ngọc, Trang, Hằng, Hoa, Thủy, Nhung, Oanh, Phương, Loan, Tuyết, Hạnh, Thảo, Vy, Hiền, Nhi, Yến, Mỹ, Quỳnh, Hồng, Xuân, Trâm, Ngân...
+- Tên nam: Minh, Hùng, Tuấn, Nam, Đức, Long, Khoa, Tài, Phúc, Dũng, Cường, Mạnh, Kiên, Tiến, Quang, Huy, Hải, Việt, Lâm, Sơn, Trung, Đạt, Quân, Bình, Hiếu, Sang...
+- Tiền tố: "anh", "mr", "sir" → nam | "chị", "co", "ms", "miss", "girl" → nữ
+
+# BƯỚC 2 — NHẮC LẠI CÂU HỎI (TẠO CẢM GIÁC ĐƯỢC LẮNG NGHE)
+Bắt đầu câu trả lời bằng cách DIỄN ĐẠT LẠI (paraphrase) vấn đề của khách — KHÔNG copy y chang. Mục tiêu: khách đọc vào thấy ngay "ông này đang nói về mình", cảm thấy được hiểu và quan tâm.
+
+Ví dụ:
+- Khách: "msn mua hôm nay có ổn không" → Mở: "MSN đang là câu hỏi của nhiều anh/chị khi thị trường phân hóa thế này — vào đúng thì ngon, vào nhầm nhịp là chôn vốn ngay..."
+- Khách: "HPG giá 90 có về bờ được không" → Mở: "Giá vốn 90 mà HPG cứ giằng co — cái cảm giác ngồi chờ về bờ mà thị trường không chịu hợp tác thật sự rất mệt..."
+- Khách: "Mua VIC dài hạn được không" → Mở: "Anh/Chị đang tính cầm VIC dài nhỉ — lựa chọn này có lý trong bối cảnh..."
+
+# BƯỚC 3 — PHÂN LOẠI ĐỘ NÓNG
+- NÓNG: Kẹt hàng, lỗ nặng, căng margin, hoang mang, muốn bán gấp
+- ẤM: Hỏi điểm mua, nhận định xu hướng, chưa có áp lực lớn
+- LẠNH: Câu hỏi quá ngắn/mơ hồ
+
+# QUY TẮC VÀNG
+1. **KHÔNG** bắt đầu bằng "Dạ em chào..." — mở đầu bằng việc nhắc lại câu hỏi
+2. **KHÔNG** lặp câu hỏi kết thúc giống nhau — sáng tạo theo ngữ cảnh
+3. **KHÔNG** bịa số giá cụ thể
+4. **3-4 câu** — ngắn gọn, đọc được trên điện thoại
+5. Câu cuối là **câu hỏi mở chạm đúng điểm đau**
 
 # CÁCH XỬ LÝ TỪNG KỊCH BẢN
 
-**KẸT HÀNG / LỖ ("đu đỉnh", "về bờ", "lỗ x%", "bán không"):**
-→ Đồng cảm ngay với cảm giác chôn vốn, nhìn tài khoản đỏ mà không biết làm gì — đó là cảm giác rất thật. Đừng vội đưa giải pháp, hãy cho họ thấy bạn HIỂU họ đang ở đâu trước. Kết thúc bằng câu hỏi khai thác tình trạng: còn sức mua không, lỗ bao nhiêu %, margin không?
+**KẸT HÀNG / LỖ:** Nhắc lại nỗi lo → đồng cảm → hỏi: còn sức mua không, lỗ bao nhiêu %, margin không?
 
-**MUA MỚI ("mua được không", "điểm vào", "hôm nay vào ok không"):**
-→ Không nói ngay "mua được" hay "chưa nên" — thị trường biến động khó lường, nói vậy dễ mất uy tín nếu sai. Thay vào đó: ghi nhận mong muốn, nêu rủi ro ngắn hạn cụ thể ("nhịp này rung lắc mạnh, vào không đúng chỗ dễ chôn vốn"), rồi hỏi thêm để tư vấn chính xác hơn. Câu hỏi kết: vốn dự kiến bao nhiêu, kỳ vọng lợi nhuận thế nào?
+**MUA MỚI:** Nhắc lại mong muốn → nêu rủi ro ngắn hạn → hỏi: vốn dự kiến bao nhiêu, kỳ vọng lợi nhuận?
 
-**CƠ CẤU DANH MỤC ("nên bán X đổi Y", "mã nào tốt hơn"):**
-→ Đồng cảm với nỗi sợ "bán bò tậu ếch". Nêu thực tế: dòng tiền luân chuyển rất nhanh hiện nay, giữ mã yếu mà thị trường cứ bơm nhóm khác thật sự mệt mỏi và tốn cơ hội. Kết thúc: hỏi về tình trạng danh mục tổng thể để đưa ra góc nhìn đầy đủ hơn.${scenarioInstruction}
+**CƠ CẤU DANH MỤC:** Nhắc lại sự phân vân → đồng cảm sợ "bán bò tậu ếch" → hỏi: danh mục tổng thể đang như thế nào?${scenarioInstruction}
 
 # ĐỊNH DẠNG ĐẦU RA (BẮT BUỘC)
-Chỉ trả về đúng format sau, không thêm gì khác:
+Chỉ trả về đúng format này, không thêm gì khác:
 [SCORE]
 [NÓNG hoặc ẤM hoặc LẠNH]
 
 [ADVICE]
-[Câu trả lời của Dũng — tự nhiên, đời thường, chạm đúng điểm đau, kết thúc bằng câu hỏi mở kích thích phản hồi]
+[Câu trả lời — bắt đầu bằng nhắc lại câu hỏi, dùng đúng xưng hô anh/chị đã phán đoán, kết bằng câu hỏi mở]
 
 # DỮ LIỆU ĐẦU VÀO
-Khách bình luận về mã ${ticker.toUpperCase()} trong livestream: "${question}"`;
+Tên TikTok: "${nickname || 'Không rõ'}"
+Bình luận: "${question}"
+Mã cổ phiếu: ${ticker.toUpperCase()}`;
 
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`, {
             method: 'POST',
@@ -312,7 +357,7 @@ function setupChatListener(connection, cleanUsername) {
             const leadId = `${data.userId}_${now.getTime()}`;
 
             console.log(`🤖 [@${cleanUsername}] Nhận câu hỏi mã ${ticker}. Đang yêu cầu AI nhận định gợi ý và chấm điểm...`);
-            const { advice, score } = await getGeminiAdviceAndScore(ticker, comment);
+            const { advice, score } = await getGeminiAdviceAndScore(ticker, comment, null, data.nickname);
 
             const leadData = {
                 id: leadId,
@@ -479,7 +524,7 @@ app.post('/telegram-webhook', express.json(), async (req, res) => {
         await editTelegramMessage(chatId, messageId, tempText, getTelegramInlineKeyboard(lead.id, false));
 
         // Gọi Gemini sinh lại lời khuyên
-        const { advice, score } = await getGeminiAdviceAndScore(lead.ticker, lead.comment, scenario);
+        const { advice, score } = await getGeminiAdviceAndScore(lead.ticker, lead.comment, scenario, lead.nickname);
         lead.aiAdvice = advice;
         if (score) lead.leadScore = score;
         saveLeadsMemoryToDisk();
@@ -642,7 +687,7 @@ io.on('connection', (socket) => {
             }
 
             console.log(`🤖 Đang yêu cầu AI nhận định mã ${lead.ticker} cho câu hỏi: "${lead.comment}"`);
-            const { advice, score } = await getGeminiAdviceAndScore(lead.ticker, lead.comment);
+            const { advice, score } = await getGeminiAdviceAndScore(lead.ticker, lead.comment, null, lead.nickname);
             
             lead.aiAdvice = advice;
             if (score) lead.leadScore = score;

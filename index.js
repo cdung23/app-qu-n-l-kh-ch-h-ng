@@ -12,7 +12,8 @@ import {
     editTelegramMessage, 
     answerCallbackQuery, 
     buildTelegramMessageText, 
-    getTelegramInlineKeyboard 
+    getTelegramInlineKeyboard,
+    sendTelegramTextMessage
 } from './src/services/telegram.js';
 
 dotenv.config();
@@ -444,7 +445,70 @@ app.post('/telegram-webhook', express.json(), async (req, res) => {
     res.sendStatus(200); // Phản hồi ngay cho Telegram
 
     const update = req.body;
-    if (!update || !update.callback_query) return;
+    if (!update) return;
+
+    // 1. XỬ LÝ TIN NHẮN VĂN BẢN (Text Message) khi gửi tên hoặc ID TikTok cho Bot
+    if (update.message && update.message.text) {
+        const text = update.message.text.trim();
+        const chatId = update.message.chat.id;
+        
+        // Làm sạch chuỗi tìm kiếm (Ví dụ: @buily21072006 -> buily21072006)
+        const cleanQuery = text.replace(/^@/, '').toLowerCase();
+        
+        // Tìm kiếm khách hàng khớp trong leadsMemory
+        const matchingLeads = [];
+        for (const [leadId, lead] of leadsMemory.entries()) {
+            const nicknameMatch = lead.nickname && lead.nickname.toLowerCase().includes(cleanQuery);
+            const uniqueIdMatch = lead.uniqueId && lead.uniqueId.toLowerCase() === cleanQuery;
+            if (nicknameMatch || uniqueIdMatch) {
+                matchingLeads.push(lead);
+            }
+        }
+        
+        if (matchingLeads.length === 0) {
+            await sendTelegramTextMessage(chatId, `❌ Không tìm thấy khách hàng nào có tên hoặc ID TikTok là "${text}" trong dữ liệu gần đây.`);
+            return;
+        }
+        
+        // Sắp xếp các lead trùng để lấy lead mới nhất lên đầu
+        matchingLeads.sort((a, b) => {
+            const timeA = parseInt(a.id.split('_')[1]) || 0;
+            const timeB = parseInt(b.id.split('_')[1]) || 0;
+            return timeB - timeA;
+        });
+        
+        // Cập nhật lead mới nhất tìm được
+        const targetLead = matchingLeads[0];
+        const status = 'Khách rep tin nhắn';
+        
+        targetLead.status = status;
+        saveLeadsMemoryToDisk();
+        
+        console.log(`💼 [Telegram Text] Cập nhật trạng thái lead @${targetLead.uniqueId} sang: ${status}`);
+        
+        // Cập nhật lên Google Sheet
+        const sheetUpdated = await updateGoogleSheetStatus(targetLead.uniqueId, targetLead.ticker, status);
+        
+        // Phát sự kiện cập nhật lên Web Dashboard
+        io.emit('leadStatusUpdated', { leadId: targetLead.id, status });
+        
+        // Cập nhật tin nhắn Telegram cũ của lead đó nếu có
+        if (targetLead.telegramChatId && targetLead.telegramMessageId) {
+            const newText = buildTelegramMessageText(targetLead, targetLead.aiAdvice, true);
+            const markup = getTelegramInlineKeyboard(targetLead.id, true);
+            await editTelegramMessage(targetLead.telegramChatId, targetLead.telegramMessageId, newText, markup);
+        }
+        
+        if (sheetUpdated) {
+            await sendTelegramTextMessage(chatId, `✅ Đã cập nhật trạng thái khách hàng @${targetLead.uniqueId} (${targetLead.nickname}) sang "Khách rep tin nhắn" và tự động chuyển sang Sheet chăm sóc riêng thành công!`);
+        } else {
+            await sendTelegramTextMessage(chatId, `⚠️ Đã cập nhật trạng thái khách hàng @${targetLead.uniqueId} sang "Khách rep tin nhắn", nhưng gặp sự cố đồng bộ lên Google Sheet.`);
+        }
+        return;
+    }
+
+    // 2. XỬ LÝ NÚT BẤM (Callback Query)
+    if (!update.callback_query) return;
 
     const callbackQuery = update.callback_query;
     const callbackData = callbackQuery.data;

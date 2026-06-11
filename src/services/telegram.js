@@ -180,3 +180,30 @@ export async function answerCallbackQuery(callbackQueryId, text = '') {
     }
 }
 
+/**
+ * Gửi tin nhắn văn bản thông thường cho người dùng qua Telegram Bot
+ */
+export async function sendTelegramTextMessage(chatId, text) {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    if (!token || !chatId) return false;
+
+    try {
+        const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                chat_id: chatId,
+                text: text,
+                parse_mode: 'HTML'
+            })
+        });
+
+        const data = await response.json();
+        return data.ok;
+    } catch (error) {
+        console.error('❌ Lỗi gửi tin nhắn văn bản qua Telegram:', error.message);
+        return false;
+    }
+}

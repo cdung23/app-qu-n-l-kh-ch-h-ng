@@ -168,3 +168,58 @@ function applyValidationToExistingRows() {
   
   Logger.log("Đã áp dụng thành công Dropdown và định dạng màu sắc cho các dòng cũ.");
 }
+
+/**
+ * Hàm phụ chạy 1 lần để chuyển toàn bộ dữ liệu cũ đã có trạng thái "Đã nhắn KH" hoặc "Khách rep tin nhắn" 
+ * từ Sheet chính sang các Sheet phụ tương ứng ngay lập tức.
+ * Hướng dẫn chạy: Trên giao diện Apps Script, chọn hàm "archiveExistingSentAndRepLeads" rồi nhấn nút "Chạy" (Run).
+ */
+function archiveExistingSentAndRepLeads() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var mainSheet = ss.getSheetByName("Sheet1") || ss.getActiveSheet();
+  var lastRow = mainSheet.getLastRow();
+  if (lastRow < 2) return;
+  
+  var dropdownValues = ["Chưa nhắn KH", "Đã nhắn KH", "Khách rep tin nhắn", "Không quan tâm"];
+  var rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(dropdownValues, true)
+    .setAllowInvalid(false)
+    .build();
+    
+  var dataRange = mainSheet.getRange(1, 1, lastRow, 9).getValues();
+  
+  var movedCount = 0;
+  // Duyệt ngược từ dưới lên để khi xóa dòng không bị lệch index
+  for (var i = lastRow - 1; i >= 1; i--) {
+    var status = dataRange[i][8]; // Cột 9 (index 8)
+    
+    if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
+      var targetSheetName = (status === 'Đã nhắn KH') ? "Đã nhắn KH" : "Khách rep tin nhắn";
+      var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea";
+      var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333";
+      
+      var targetSheet = ss.getSheetByName(targetSheetName);
+      if (!targetSheet) {
+        targetSheet = ss.insertSheet(targetSheetName);
+        var headers = mainSheet.getRange(1, 1, 1, 9).getValues();
+        targetSheet.getRange(1, 1, 1, 9).setValues(headers);
+        targetSheet.getRange(1, 1, 1, 9).setFontWeight("bold").setBackground("#f1f3f4").setHorizontalAlignment("center");
+      }
+      
+      var rowValues = mainSheet.getRange(i + 1, 1, 1, 9).getValues();
+      var targetLastRow = targetSheet.getLastRow() + 1;
+      targetSheet.getRange(targetLastRow, 1, 1, 9).setValues(rowValues);
+      
+      var statusCellInTarget = targetSheet.getRange(targetLastRow, 9);
+      statusCellInTarget.setDataValidation(rule)
+        .setHorizontalAlignment("center")
+        .setBackground(bgColor)
+        .setFontColor(txtColor)
+        .setFontWeight("bold");
+        
+      mainSheet.deleteRow(i + 1);
+      movedCount++;
+    }
+  }
+  Logger.log("Đã di chuyển xong toàn bộ " + movedCount + " dòng khách cũ sang Sheet phụ tương ứng.");
+}

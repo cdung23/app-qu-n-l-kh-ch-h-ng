@@ -1,5 +1,5 @@
 /**
- * GOOGLE APPS SCRIPT WEB WEBHOOK FOR TIKTOK LIVE ADVISOR (BẢN HOÀN CHỈNH TỰ ĐỘNG CHUYỂN SHEET)
+ * GOOGLE APPS SCRIPT WEB WEBHOOK FOR TIKTOK LIVE ADVISOR (BẢN HOÀN CHỈNH TỰ ĐỘNG CHUYỂN SHEET 2 CHIỀU)
  * Hướng dẫn sử dụng:
  * 1. Mở file Google Sheet của bạn.
  * 2. Chọn Tiện ích mở rộng (Extensions) > Apps Script.
@@ -24,7 +24,7 @@ function doPost(e) {
     // Tự động lấy Sheet đầu tiên (ở ngoài cùng bên trái) làm Sheet chính chứa Lead
     var mainSheet = ss.getSheets()[0];
     
-    // Các tùy chọn Dropdown cho cột Trạng thái
+    // Các tùy chọn Dropdown cho cột Trạng thái (Đã cập nhật trạng thái mới)
     var dropdownValues = ["Chưa nhắn KH", "Đã nhắn KH", "Khách rep tin nhắn", "Không quan tâm"];
     var rule = SpreadsheetApp.newDataValidation()
       .requireValueInList(dropdownValues, true)
@@ -132,7 +132,7 @@ function doPost(e) {
 }
 
 /**
- * 2. TỰ ĐỘNG CHẠY KHI ANH/CHỊ SỬA TRẠNG THÁI BẰNG TAY TRỰC TIẾP TRÊN TRANG TÍNH GOOGLE SHEETS
+ * 2. TỰ ĐỘNG CHẠY KHI ANH/CHỊ SỬA TRẠNG THÁI BẰNG TAY TRỰC TIẾP TRÊN TRANG TÍNH GOOGLE SHEETS (HỖ TRỢ 2 CHIỀU)
  */
 function onEdit(e) {
   try {
@@ -140,8 +140,8 @@ function onEdit(e) {
     var sheet = range.getSheet();
     var sheetName = sheet.getName();
     
-    // Chỉ kích hoạt nếu sửa dữ liệu tại cột số 9 (Cột Trạng thái) và không phải đang sửa ở các sheet phụ lưu trữ
-    if (sheetName !== SENT_SHEET_NAME && sheetName !== REP_SHEET_NAME && range.getColumn() === 9) {
+    // Chỉ kích hoạt nếu sửa dữ liệu tại cột số 9 (Cột Trạng thái)
+    if (range.getColumn() === 9) {
       var row = range.getRow();
       if (row < 2) return; // Bỏ qua dòng tiêu đề dòng 1
       
@@ -154,44 +154,103 @@ function onEdit(e) {
         .build();
         
       var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var mainSheet = ss.getSheets()[0]; // Lấy Sheet đầu tiên làm Sheet chính chứa dữ liệu nguồn
       
-      // Nếu sửa sang "Đã nhắn KH" hoặc "Khách rep tin nhắn" -> tự động tạo/chuyển sheet phụ và xóa dòng ở sheet chính
-      if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
-        var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
-        var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea"; // Xanh dương nhạt vs Xanh lá nhạt
-        var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333"; // Xanh dương đậm vs Xanh lá đậm
-        
-        var targetSheet = ss.getSheetByName(targetSheetName);
-        if (!targetSheet) {
-          targetSheet = ss.insertSheet(targetSheetName);
-          // Sao chép dòng tiêu đề
-          var headers = sheet.getRange(1, 1, 1, 9).getValues();
-          targetSheet.getRange(1, 1, 1, 9).setValues(headers);
-          targetSheet.getRange(1, 1, 1, 9).setFontWeight("bold").setBackground("#f1f3f4").setHorizontalAlignment("center");
-        }
-        
-        // Lấy toàn bộ dữ liệu dòng hiện tại
-        var rowValues = sheet.getRange(row, 1, 1, 9).getValues();
-        
-        // Ghi vào dòng cuối của sheet phụ đích
-        var targetLastRow = targetSheet.getLastRow() + 1;
-        targetSheet.getRange(targetLastRow, 1, 1, 9).setValues(rowValues);
-        
-        // Cấu hình Dropdown và màu sắc tại sheet mới
-        var statusCellInTarget = targetSheet.getRange(targetLastRow, 9);
-        statusCellInTarget.setDataValidation(rule)
-          .setHorizontalAlignment("center")
-          .setBackground(bgColor)
-          .setFontColor(txtColor)
-          .setFontWeight("bold");
-        
-        // Xóa dòng tại Sheet đang chỉnh sửa
-        sheet.deleteRow(row);
-      } else {
-        if (status === 'Không quan tâm') {
-          range.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
+      // --- TRƯỜNG HỢP A: SỬA TRÊN SHEET CHÍNH (Chuyển xuôi sang Sheet phụ) ---
+      if (sheetName !== SENT_SHEET_NAME && sheetName !== REP_SHEET_NAME) {
+        if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
+          var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
+          var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea"; // Xanh dương nhạt vs Xanh lá nhạt
+          var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333"; // Xanh dương đậm vs Xanh lá đậm
+          
+          var targetSheet = ss.getSheetByName(targetSheetName);
+          if (!targetSheet) {
+            targetSheet = ss.insertSheet(targetSheetName);
+            // Sao chép dòng tiêu đề
+            var headers = sheet.getRange(1, 1, 1, 9).getValues();
+            targetSheet.getRange(1, 1, 1, 9).setValues(headers);
+            targetSheet.getRange(1, 1, 1, 9).setFontWeight("bold").setBackground("#f1f3f4").setHorizontalAlignment("center");
+          }
+          
+          // Lấy toàn bộ dữ liệu dòng hiện tại
+          var rowValues = sheet.getRange(row, 1, 1, 9).getValues();
+          
+          // Ghi vào dòng cuối của sheet phụ đích
+          var targetLastRow = targetSheet.getLastRow() + 1;
+          targetSheet.getRange(targetLastRow, 1, 1, 9).setValues(rowValues);
+          
+          // Cấu hình Dropdown và màu sắc tại sheet mới
+          var statusCellInTarget = targetSheet.getRange(targetLastRow, 9);
+          statusCellInTarget.setDataValidation(rule)
+            .setHorizontalAlignment("center")
+            .setBackground(bgColor)
+            .setFontColor(txtColor)
+            .setFontWeight("bold");
+          
+          // Xóa dòng tại Sheet đang chỉnh sửa
+          sheet.deleteRow(row);
         } else {
-          range.setBackground("#fce8e6").setFontColor("#c5221f").setFontWeight("bold");
+          // Các trạng thái khác sửa tại chỗ trên Sheet chính
+          if (status === 'Không quan tâm') {
+            range.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
+          } else {
+            range.setBackground("#fce8e6").setFontColor("#c5221f").setFontWeight("bold");
+          }
+        }
+      }
+      
+      // --- TRƯỜNG HỢP B: ANH/CHỊ SỬA TRÊN SHEET PHỤ (Bấm nhầm và muốn chuyển ngược về Sheet chính) ---
+      else if (sheetName === SENT_SHEET_NAME || sheetName === REP_SHEET_NAME) {
+        // Nếu chuyển về lại "Chưa nhắn KH" hoặc "Không quan tâm" -> Di chuyển ngược lại Sheet chính
+        if (status === 'Chưa nhắn KH' || status === 'Không quan tâm') {
+          var rowValues = sheet.getRange(row, 1, 1, 9).getValues();
+          
+          // Ghi ngược lại Sheet chính
+          var mainLastRow = mainSheet.getLastRow() + 1;
+          mainSheet.getRange(mainLastRow, 1, 1, 9).setValues(rowValues);
+          
+          // Cấu hình Dropdown và tô màu cho dòng khi quay lại Sheet chính
+          var mainStatusCell = mainSheet.getRange(mainLastRow, 9);
+          mainStatusCell.setDataValidation(rule).setHorizontalAlignment("center");
+          
+          if (status === 'Không quan tâm') {
+            mainStatusCell.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
+          } else {
+            mainStatusCell.setBackground("#fce8e6").setFontColor("#c5221f").setFontWeight("bold");
+          }
+          
+          // Xóa dòng này ở Sheet phụ hiện tại
+          sheet.deleteRow(row);
+        }
+        // Nếu chuyển đổi chéo giữa 2 sheet phụ (Ví dụ: Từ "Đã nhắn KH" sang "Khách rep tin nhắn")
+        else if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
+          var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
+          
+          if (sheetName !== targetSheetName) {
+            var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea";
+            var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333";
+            
+            var targetSheet = ss.getSheetByName(targetSheetName);
+            if (!targetSheet) {
+              targetSheet = ss.insertSheet(targetSheetName);
+              var headers = sheet.getRange(1, 1, 1, 9).getValues();
+              targetSheet.getRange(1, 1, 1, 9).setValues(headers);
+              targetSheet.getRange(1, 1, 1, 9).setFontWeight("bold").setBackground("#f1f3f4").setHorizontalAlignment("center");
+            }
+            
+            var rowValues = sheet.getRange(row, 1, 1, 9).getValues();
+            var targetLastRow = targetSheet.getLastRow() + 1;
+            targetSheet.getRange(targetLastRow, 1, 1, 9).setValues(rowValues);
+            
+            var statusCellInTarget = targetSheet.getRange(targetLastRow, 9);
+            statusCellInTarget.setDataValidation(rule)
+              .setHorizontalAlignment("center")
+              .setBackground(bgColor)
+              .setFontColor(txtColor)
+              .setFontWeight("bold");
+              
+            sheet.deleteRow(row);
+          }
         }
       }
     }

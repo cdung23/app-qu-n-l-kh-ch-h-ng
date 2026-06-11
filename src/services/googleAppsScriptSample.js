@@ -9,8 +9,7 @@
  * 6. Chọn bản triển khai Web App hiện tại, nhấn Chỉnh sửa (bút chì), ở mục Phiên bản chọn "Phiên bản mới", nhấn Triển khai (Deploy).
  */
 
-// Tên các trang tính
-var MAIN_SHEET_NAME = "Sheet1";            // Tên Sheet chính chứa khách chưa nhắn
+// Tên các trang tính phụ dùng để lưu trữ
 var SENT_SHEET_NAME = "Đã nhắn KH";        // Tên Sheet chứa khách đã nhắn
 var REP_SHEET_NAME = "Khách rep tin nhắn";   // Tên Sheet chứa khách đã trả lời tin nhắn
 
@@ -20,9 +19,12 @@ var REP_SHEET_NAME = "Khách rep tin nhắn";   // Tên Sheet chứa khách đã
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
     
-    // Các tùy chọn Dropdown cho cột Trạng thái (Đã cập nhật trạng thái mới)
+    // Tự động lấy Sheet đầu tiên (ở ngoài cùng bên trái) làm Sheet chính chứa Lead
+    var mainSheet = ss.getSheets()[0];
+    
+    // Các tùy chọn Dropdown cho cột Trạng thái
     var dropdownValues = ["Chưa nhắn KH", "Đã nhắn KH", "Khách rep tin nhắn", "Không quan tâm"];
     var rule = SpreadsheetApp.newDataValidation()
       .requireValueInList(dropdownValues, true)
@@ -30,21 +32,21 @@ function doPost(e) {
       .build();
     
     if (data.action === 'append') {
-      var lastRow = sheet.getLastRow() + 1;
+      var lastRow = mainSheet.getLastRow() + 1;
       
       // Ghi các cột dữ liệu từ A đến H (Cột 1 đến 8)
-      sheet.getRange(lastRow, 1).setValue(data.timeStr);
-      sheet.getRange(lastRow, 2).setValue(data.room);
-      sheet.getRange(lastRow, 3).setValue(data.nickname);
-      sheet.getRange(lastRow, 4).setValue(data.uniqueId);
-      sheet.getRange(lastRow, 5).setValue(data.profileLink);
-      sheet.getRange(lastRow, 6).setValue(data.ticker);
-      sheet.getRange(lastRow, 7).setValue(data.comment);
-      sheet.getRange(lastRow, 8).setValue(data.advice);
+      mainSheet.getRange(lastRow, 1).setValue(data.timeStr);
+      mainSheet.getRange(lastRow, 2).setValue(data.room);
+      mainSheet.getRange(lastRow, 3).setValue(data.nickname);
+      mainSheet.getRange(lastRow, 4).setValue(data.uniqueId);
+      mainSheet.getRange(lastRow, 5).setValue(data.profileLink);
+      mainSheet.getRange(lastRow, 6).setValue(data.ticker);
+      mainSheet.getRange(lastRow, 7).setValue(data.comment);
+      mainSheet.getRange(lastRow, 8).setValue(data.advice);
       
       // Cột 9: Trạng thái tư vấn mặc định là "Chưa nhắn KH"
       var statusValue = data.leadStatus || data.status || "Chưa nhắn KH";
-      var statusCell = sheet.getRange(lastRow, 9);
+      var statusCell = mainSheet.getRange(lastRow, 9);
       statusCell.setValue(statusValue);
       
       // Áp dụng Dropdown
@@ -60,10 +62,7 @@ function doPost(e) {
       var ticker = data.ticker;
       var status = data.status;
       
-      var ss = SpreadsheetApp.getActiveSpreadsheet();
-      var mainSheet = ss.getSheetByName(MAIN_SHEET_NAME) || ss.getActiveSheet();
       var lastRow = mainSheet.getLastRow();
-      
       if (lastRow < 2) {
         return ContentService.createTextOutput("Sheet is empty");
       }
@@ -141,8 +140,8 @@ function onEdit(e) {
     var sheet = range.getSheet();
     var sheetName = sheet.getName();
     
-    // Chỉ kích hoạt nếu sửa dữ liệu ở Sheet chính (Sheet1) và sửa tại cột số 9 (Cột Trạng thái)
-    if (sheetName === MAIN_SHEET_NAME && range.getColumn() === 9) {
+    // Chỉ kích hoạt nếu sửa dữ liệu tại cột số 9 (Cột Trạng thái) và không phải đang sửa ở các sheet phụ lưu trữ
+    if (sheetName !== SENT_SHEET_NAME && sheetName !== REP_SHEET_NAME && range.getColumn() === 9) {
       var row = range.getRow();
       if (row < 2) return; // Bỏ qua dòng tiêu đề dòng 1
       
@@ -186,10 +185,9 @@ function onEdit(e) {
           .setFontColor(txtColor)
           .setFontWeight("bold");
         
-        // Xóa dòng tại Sheet chính (Sheet1)
+        // Xóa dòng tại Sheet đang chỉnh sửa
         sheet.deleteRow(row);
       } else {
-        // Đối với các trạng thái khác sửa tại chỗ, tô lại màu sắc
         if (status === 'Không quan tâm') {
           range.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
         } else {
@@ -235,7 +233,6 @@ function applyValidationToExistingRows() {
       cell.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
     }
   }
-  Logger.log("Đã áp dụng thành công Dropdown và định dạng màu sắc cho các dòng cũ.");
 }
 
 /**
@@ -243,7 +240,8 @@ function applyValidationToExistingRows() {
  */
 function archiveExistingSentAndRepLeads() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var mainSheet = ss.getSheetByName(MAIN_SHEET_NAME) || ss.getActiveSheet();
+  // Tự động lấy Sheet đầu tiên (ở ngoài cùng bên trái) làm Sheet chính chứa dữ liệu nguồn
+  var mainSheet = ss.getSheets()[0];
   var lastRow = mainSheet.getLastRow();
   if (lastRow < 2) return;
   
@@ -256,9 +254,8 @@ function archiveExistingSentAndRepLeads() {
   var dataRange = mainSheet.getRange(1, 1, lastRow, 9).getValues();
   
   var movedCount = 0;
-  // Duyệt ngược từ dưới lên để khi xóa dòng không bị lệch index
   for (var i = lastRow - 1; i >= 1; i--) {
-    var status = dataRange[i][8]; // Cột 9 (index 8)
+    var status = dataRange[i][8];
     
     if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
       var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
@@ -288,5 +285,4 @@ function archiveExistingSentAndRepLeads() {
       movedCount++;
     }
   }
-  Logger.log("Đã di chuyển xong toàn bộ " + movedCount + " dòng khách cũ sang Sheet phụ tương ứng.");
 }

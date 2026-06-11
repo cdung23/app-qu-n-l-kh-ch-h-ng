@@ -452,8 +452,8 @@ app.post('/telegram-webhook', express.json(), async (req, res) => {
         const text = update.message.text.trim();
         const chatId = update.message.chat.id;
         
-        // Làm sạch chuỗi tìm kiếm (Ví dụ: @buily21072006 -> buily21072006)
-        const cleanQuery = text.replace(/^@/, '').toLowerCase();
+        // Tự động nhận diện và trích xuất ID từ Link Profile TikTok, ID @ hoặc Tên khách hàng
+        const cleanQuery = extractUsername(text);
         
         // Tìm kiếm khách hàng khớp trong leadsMemory
         const matchingLeads = [];

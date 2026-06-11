@@ -1,5 +1,5 @@
 /**
- * GOOGLE APPS SCRIPT WEB WEBHOOK FOR TIKTOK LIVE ADVISOR (BẢN NÂNG CẤP TỰ ĐỘNG CHUYỂN SHEET)
+ * GOOGLE APPS SCRIPT WEB WEBHOOK FOR TIKTOK LIVE ADVISOR (BẢN HOÀN CHỈNH TỰ ĐỘNG CHUYỂN SHEET)
  * Hướng dẫn sử dụng:
  * 1. Mở file Google Sheet của bạn.
  * 2. Chọn Tiện ích mở rộng (Extensions) > Apps Script.
@@ -9,15 +9,18 @@
  * 6. Chọn bản triển khai Web App hiện tại, nhấn Chỉnh sửa (bút chì), ở mục Phiên bản chọn "Phiên bản mới", nhấn Triển khai (Deploy).
  */
 
+// Tên các trang tính
+var MAIN_SHEET_NAME = "Sheet1";            // Tên Sheet chính chứa khách chưa nhắn
+var SENT_SHEET_NAME = "Đã nhắn KH";        // Tên Sheet chứa khách đã nhắn
+var REP_SHEET_NAME = "Khách rep tin nhắn";   // Tên Sheet chứa khách đã trả lời tin nhắn
+
+/**
+ * 1. WEBHOOK TIẾP NHẬN YÊU CẦU TỪ SERVER NODE.JS (BOT TELEGRAM & WEB DASHBOARD)
+ */
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    
-    // Tên các trang tính
-    var MAIN_SHEET_NAME = "Sheet1";            // Tên Sheet chính chứa khách chưa nhắn
-    var SENT_SHEET_NAME = "Đã nhắn KH";        // Tên Sheet chứa khách đã nhắn
-    var REP_SHEET_NAME = "Khách rep tin nhắn";   // Tên Sheet chứa khách đã trả lời tin nhắn
     
     // Các tùy chọn Dropdown cho cột Trạng thái (Đã cập nhật trạng thái mới)
     var dropdownValues = ["Chưa nhắn KH", "Đã nhắn KH", "Khách rep tin nhắn", "Không quan tâm"];
@@ -47,8 +50,6 @@ function doPost(e) {
       // Áp dụng Dropdown
       statusCell.setDataValidation(rule);
       statusCell.setHorizontalAlignment("center");
-      
-      // Định dạng màu nền đỏ nhạt nổi bật để cảnh báo chưa chăm sóc
       statusCell.setBackground("#fce8e6").setFontColor("#c5221f").setFontWeight("bold");
       
       return ContentService.createTextOutput("Append Success");
@@ -132,8 +133,77 @@ function doPost(e) {
 }
 
 /**
- * Hàm phụ chạy 1 lần để áp dụng Dropdown cho toàn bộ dữ liệu cũ đang có trên Sheet chính (Từ hàng 2 đến cuối)
- * Hướng dẫn chạy: Trên giao diện Apps Script, chọn hàm "applyValidationToExistingRows" rồi nhấn nút "Chạy" (Run).
+ * 2. TỰ ĐỘNG CHẠY KHI ANH/CHỊ SỬA TRẠNG THÁI BẰNG TAY TRỰC TIẾP TRÊN TRANG TÍNH GOOGLE SHEETS
+ */
+function onEdit(e) {
+  try {
+    var range = e.range;
+    var sheet = range.getSheet();
+    var sheetName = sheet.getName();
+    
+    // Chỉ kích hoạt nếu sửa dữ liệu ở Sheet chính (Sheet1) và sửa tại cột số 9 (Cột Trạng thái)
+    if (sheetName === MAIN_SHEET_NAME && range.getColumn() === 9) {
+      var row = range.getRow();
+      if (row < 2) return; // Bỏ qua dòng tiêu đề dòng 1
+      
+      var status = range.getValue();
+      
+      var dropdownValues = ["Chưa nhắn KH", "Đã nhắn KH", "Khách rep tin nhắn", "Không quan tâm"];
+      var rule = SpreadsheetApp.newDataValidation()
+        .requireValueInList(dropdownValues, true)
+        .setAllowInvalid(false)
+        .build();
+        
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      
+      // Nếu sửa sang "Đã nhắn KH" hoặc "Khách rep tin nhắn" -> tự động tạo/chuyển sheet phụ và xóa dòng ở sheet chính
+      if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
+        var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
+        var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea"; // Xanh dương nhạt vs Xanh lá nhạt
+        var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333"; // Xanh dương đậm vs Xanh lá đậm
+        
+        var targetSheet = ss.getSheetByName(targetSheetName);
+        if (!targetSheet) {
+          targetSheet = ss.insertSheet(targetSheetName);
+          // Sao chép dòng tiêu đề
+          var headers = sheet.getRange(1, 1, 1, 9).getValues();
+          targetSheet.getRange(1, 1, 1, 9).setValues(headers);
+          targetSheet.getRange(1, 1, 1, 9).setFontWeight("bold").setBackground("#f1f3f4").setHorizontalAlignment("center");
+        }
+        
+        // Lấy toàn bộ dữ liệu dòng hiện tại
+        var rowValues = sheet.getRange(row, 1, 1, 9).getValues();
+        
+        // Ghi vào dòng cuối của sheet phụ đích
+        var targetLastRow = targetSheet.getLastRow() + 1;
+        targetSheet.getRange(targetLastRow, 1, 1, 9).setValues(rowValues);
+        
+        // Cấu hình Dropdown và màu sắc tại sheet mới
+        var statusCellInTarget = targetSheet.getRange(targetLastRow, 9);
+        statusCellInTarget.setDataValidation(rule)
+          .setHorizontalAlignment("center")
+          .setBackground(bgColor)
+          .setFontColor(txtColor)
+          .setFontWeight("bold");
+        
+        // Xóa dòng tại Sheet chính (Sheet1)
+        sheet.deleteRow(row);
+      } else {
+        // Đối với các trạng thái khác sửa tại chỗ, tô lại màu sắc
+        if (status === 'Không quan tâm') {
+          range.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
+        } else {
+          range.setBackground("#fce8e6").setFontColor("#c5221f").setFontWeight("bold");
+        }
+      }
+    }
+  } catch (err) {
+    Logger.log("Error in onEdit trigger: " + err.message);
+  }
+}
+
+/**
+ * 3. HÀM PHỤ CHẠY 1 LẦN: ÁP DỤNG DROPDOWN CHO TOÀN BỘ CỘT I DỮ LIỆU CŨ TRÊN SHEET CHÍNH
  */
 function applyValidationToExistingRows() {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
@@ -165,18 +235,15 @@ function applyValidationToExistingRows() {
       cell.setBackground("#f1f3f4").setFontColor("#5f6368").setFontWeight("normal");
     }
   }
-  
   Logger.log("Đã áp dụng thành công Dropdown và định dạng màu sắc cho các dòng cũ.");
 }
 
 /**
- * Hàm phụ chạy 1 lần để chuyển toàn bộ dữ liệu cũ đã có trạng thái "Đã nhắn KH" hoặc "Khách rep tin nhắn" 
- * từ Sheet chính sang các Sheet phụ tương ứng ngay lập tức.
- * Hướng dẫn chạy: Trên giao diện Apps Script, chọn hàm "archiveExistingSentAndRepLeads" rồi nhấn nút "Chạy" (Run).
+ * 4. HÀM PHỤ CHẠY 1 LẦN: DI CHUYỂN HÀNG LOẠT KHÁCH HÀNG ĐÃ NHẮN / ĐÃ REP HIỆN TẠI SANG SHEET MỚI
  */
 function archiveExistingSentAndRepLeads() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var mainSheet = ss.getSheetByName("Sheet1") || ss.getActiveSheet();
+  var mainSheet = ss.getSheetByName(MAIN_SHEET_NAME) || ss.getActiveSheet();
   var lastRow = mainSheet.getLastRow();
   if (lastRow < 2) return;
   
@@ -194,7 +261,7 @@ function archiveExistingSentAndRepLeads() {
     var status = dataRange[i][8]; // Cột 9 (index 8)
     
     if (status === 'Đã nhắn KH' || status === 'Khách rep tin nhắn') {
-      var targetSheetName = (status === 'Đã nhắn KH') ? "Đã nhắn KH" : "Khách rep tin nhắn";
+      var targetSheetName = (status === 'Đã nhắn KH') ? SENT_SHEET_NAME : REP_SHEET_NAME;
       var bgColor = (status === 'Đã nhắn KH') ? "#e8f0fe" : "#e6f4ea";
       var txtColor = (status === 'Đã nhắn KH') ? "#1a73e8" : "#137333";
       

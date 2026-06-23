@@ -4,35 +4,63 @@ console.log('🤖 [Extension] TikTok Content Script đã được khởi tạo!'
 let isProcessingProfile = false;
 let isProcessingChat = false;
 
-// Hàm tìm nút Nhắn tin trên trang cá nhân
+// Hàm kiểm tra xem phần tử có nằm trong thanh menu trái (sidebar) hoặc thanh đầu trang (header) không
+function isInsideSidebarOrHeader(el) {
+    if (!el) return false;
+    return el.closest('aside') || 
+           el.closest('[data-e2e="sidebar"]') || 
+           el.closest('[class*="sidebar"]') || 
+           el.closest('header') || 
+           el.closest('[data-e2e="header"]') ||
+           el.closest('[class*="header"]');
+}
+
+// Hàm tìm nút Nhắn tin trên trang cá nhân của khách hàng
 function getChatButton() {
-    // 1. Thử tìm bằng data-e2e selector đặc trưng của TikTok
+    console.log('🔍 [Extension] Đang tìm kiếm nút Nhắn tin trên trang cá nhân...');
+
+    // 1. Thử tìm bằng data-e2e selector đặc trưng của TikTok (loại trừ sidebar/header)
     let btn = document.querySelector('[data-e2e="user-chat"]') || 
               document.querySelector('[data-e2e="chat-icon"]') ||
               document.querySelector('[data-e2e="message-btn"]');
-    if (btn) {
+    
+    if (btn && !isInsideSidebarOrHeader(btn)) {
+        console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác qua data-e2e selector.');
         return btn;
     }
 
-    // 2. Dự phòng 1: Tìm các nút chứa chữ "tin nhắn", "nhắn tin", etc.
+    // 2. Dự phòng 1: Quét các nút button chứa chữ "tin nhắn", "nhắn tin", "message" (loại trừ sidebar/header)
     const buttons = document.querySelectorAll('button');
     for (const b of buttons) {
+        if (isInsideSidebarOrHeader(b)) {
+            continue; // Bỏ qua nếu nút nằm ở sidebar hoặc header điều hướng chung
+        }
+        
         const text = b.innerText ? b.innerText.toLowerCase().trim() : '';
         if (text.includes('tin nhắn') || text.includes('nhắn tin') || text.includes('message') || text.includes('chat')) {
+            console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác trên profile qua thẻ button chứa chữ:', text);
             return b;
         }
     }
 
-    // 3. Dự phòng 2: Tìm theo text trong các thẻ div, a
-    const elements = document.querySelectorAll('button, div[role="button"], a, div');
+    // 3. Dự phòng 2: Quét các thẻ div, a chứa chữ chính xác (loại trừ sidebar/header)
+    const elements = document.querySelectorAll('div[role="button"], a, div');
     for (const el of elements) {
+        if (isInsideSidebarOrHeader(el)) {
+            continue; // Bỏ qua nếu nằm ở sidebar hoặc header
+        }
+
         const text = el.innerText ? el.innerText.toLowerCase().trim() : '';
         if (text === 'tin nhắn' || text === 'nhắn tin' || text === 'message' || text === 'chat') {
+            // Đảm bảo là phần tử nhỏ nhất chứa chữ để click chính xác
             if (el.children.length === 0 || el.querySelector('*') === null || el.children.length <= 2) {
+                console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác trên profile qua thẻ div/a:', text);
                 return el;
             }
         }
     }
+
+    console.log('⚠️ [Extension] Chưa tìm thấy nút Nhắn tin trên trang cá nhân.');
     return null;
 }
 
@@ -62,12 +90,12 @@ function checkStorageAndExecute() {
                 const btn = getChatButton();
                 if (btn) {
                     isProcessingProfile = true;
-                    console.log('🎯 [Extension] Đã tìm thấy nút Nhắn tin trên Profile. Chuẩn bị click...');
+                    console.log('🎯 [Extension] Chuẩn bị click vào nút Nhắn tin trên trang cá nhân của khách hàng...');
                     
-                    // Cập nhật trạng thái trong storage trước khi click
+                    // Cập nhật trạng thái trong storage sang pending_chat trước khi click
                     chrome.storage.local.set({ status: 'pending_chat' }, () => {
                         btn.click();
-                        // Reset cờ sau 3 giây đề phòng chuyển trang thất bại
+                        // Reset cờ sau 3 giây đề phòng click bị lỗi hoặc chuyển trang chậm
                         setTimeout(() => { isProcessingProfile = false; }, 3000);
                     });
                 }
@@ -87,7 +115,6 @@ function checkStorageAndExecute() {
                         inputEl.focus();
                         
                         // Sử dụng document.execCommand để chèn văn bản
-                        // Đây là cách tốt nhất cho contenteditable để kích hoạt React state cập nhật dữ liệu và hiển thị nút gửi
                         document.execCommand('selectAll', false, null);
                         document.execCommand('insertText', false, data.message);
                         

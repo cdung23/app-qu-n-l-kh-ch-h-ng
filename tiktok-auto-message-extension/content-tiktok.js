@@ -38,17 +38,21 @@ chrome.storage.local.get(['targetUser', 'message', 'status'], (data) => {
             console.log(`👤 [Extension] Đang ở trang cá nhân của @${data.targetUser}. Đang tìm nút Nhắn tin...`);
             
             const getChatButton = () => {
-                // Thử tìm bằng data-e2e selector đặc trưng của TikTok
-                let btn = document.querySelector('button[data-e2e="user-chat"]') || 
-                          document.querySelector('[data-e2e="user-chat"]');
+                // 1. Thử tìm bằng data-e2e selector đặc trưng của TikTok
+                let btn = document.querySelector('[data-e2e="user-chat"]') || 
+                          document.querySelector('[data-e2e="chat-icon"]');
                 if (btn) return btn;
 
-                // Dự phòng: Tìm theo nội dung text của nút
-                const buttons = document.querySelectorAll('button');
-                for (const b of buttons) {
-                    const text = b.innerText.toLowerCase().trim();
-                    if (text === 'nhắn tin' || text === 'message') {
-                        return b;
+                // 2. Dự phòng: Tìm theo nội dung text trong các thẻ button, div, a
+                const elements = document.querySelectorAll('button, div, a');
+                for (const el of elements) {
+                    // Chỉ xem xét các phần tử có độ dài chữ ngắn (đặc trưng của nút bấm)
+                    const text = el.innerText ? el.innerText.toLowerCase().trim() : '';
+                    if (text === 'tin nhắn' || text === 'nhắn tin' || text === 'message' || text === 'chat') {
+                        // Đảm bảo là phần tử nhỏ nhất hoặc gần nhỏ nhất chứa chữ này để click chính xác
+                        if (el.children.length === 0 || el.querySelector('*') === null || el.children.length <= 2) {
+                            return el;
+                        }
                     }
                 }
                 return null;

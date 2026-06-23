@@ -5,62 +5,31 @@ let isProcessingProfile = false;
 let isProcessingChat = false;
 let mainInterval = null;
 
-// Hàm kiểm tra xem phần tử có nằm trong thanh menu trái (sidebar) hoặc thanh đầu trang (header) không
-function isInsideSidebarOrHeader(el) {
-    if (!el) return false;
-    return el.closest('aside') || 
-           el.closest('[data-e2e="sidebar"]') || 
-           el.closest('[class*="sidebar"]') || 
-           el.closest('header') || 
-           el.closest('[data-e2e="header"]');
-}
-
-// Hàm tìm nút Nhắn tin trên trang cá nhân của khách hàng
-function getChatButton() {
-    console.log('🔍 [Extension] Đang tìm kiếm nút Nhắn tin trên trang cá nhân...');
-
-    // 1. Thử tìm bằng data-e2e selector đặc trưng của TikTok (loại trừ sidebar/header)
-    let btn = document.querySelector('[data-e2e="user-chat"]') || 
-              document.querySelector('[data-e2e="chat-icon"]') ||
-              document.querySelector('[data-e2e="message-btn"]');
+// Hàm tìm nút Nhắn tin chính xác trên trang cá nhân của khách hàng
+function getChatButton(targetUser) {
+    const profilePath = `/@${targetUser.toLowerCase().trim()}`;
     
-    if (btn && !isInsideSidebarOrHeader(btn)) {
-        console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác qua data-e2e selector.');
+    // 1. Selector tối ưu: Thẻ <a> có href="/@username" chứa nút <button> bên trong
+    let btn = document.querySelector(`a[href="${profilePath}"] button`) ||
+              document.querySelector(`a[href="${profilePath}"] div[role="button"]`) ||
+              document.querySelector(`a[href="${profilePath}"]`);
+              
+    if (btn) {
+        console.log('👉 [Extension] Tìm thấy nút Nhắn tin đích danh qua href profile:', btn);
         return btn;
     }
 
-    // 2. Dự phòng 1: Quét các nút button chứa chữ "tin nhắn", "nhắn tin", "message" (loại trừ sidebar/header)
-    const buttons = document.querySelectorAll('button');
-    for (const b of buttons) {
-        if (isInsideSidebarOrHeader(b)) {
-            continue; // Bỏ qua nếu nút nằm ở sidebar hoặc header điều hướng chung
-        }
-        
-        const text = b.innerText ? b.innerText.toLowerCase().trim() : '';
-        if (text.includes('tin nhắn') || text.includes('nhắn tin') || text.includes('message') || text.includes('chat')) {
-            console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác trên profile qua thẻ button chứa chữ:', text);
-            return b;
+    // 2. Dự phòng: Tìm kiếm mềm dẻo hơn nếu URL chứa query parameter hoặc viết hoa khác thường
+    const allLinks = document.querySelectorAll('a');
+    for (const a of allLinks) {
+        const href = a.getAttribute('href');
+        if (href && href.toLowerCase().includes(profilePath)) {
+            const innerBtn = a.querySelector('button') || a.querySelector('div[role="button"]') || a;
+            console.log('👉 [Extension] Tìm thấy nút Nhắn tin dự phòng qua href tương đồng:', innerBtn);
+            return innerBtn;
         }
     }
-
-    // 3. Dự phòng 2: Quét các thẻ div, a chứa chữ chính xác (loại trừ sidebar/header)
-    const elements = document.querySelectorAll('div[role="button"], a, div');
-    for (const el of elements) {
-        if (isInsideSidebarOrHeader(el)) {
-            continue; // Bỏ qua nếu nằm ở sidebar hoặc header
-        }
-
-        const text = el.innerText ? el.innerText.toLowerCase().trim() : '';
-        if (text === 'tin nhắn' || text === 'nhắn tin' || text === 'message' || text === 'chat') {
-            // Đảm bảo là phần tử nhỏ nhất chứa chữ để click chính xác
-            if (el.children.length === 0 || el.querySelector('*') === null || el.children.length <= 2) {
-                console.log('👉 [Extension] Tìm thấy nút Nhắn tin chính xác trên profile qua thẻ div/a:', text);
-                return el;
-            }
-        }
-    }
-
-    console.log('⚠️ [Extension] Chưa tìm thấy nút Nhắn tin trên trang cá nhân.');
+    
     return null;
 }
 
@@ -75,9 +44,8 @@ function getChatInput() {
 // Logic chính kiểm tra storage và thực thi (chạy định kỳ để giải quyết SPA Navigation)
 function checkStorageAndExecute() {
     try {
-        // Kiểm tra xem context của Extension có còn hiệu lực không (đề phòng trường hợp Extension vừa được reload/update)
+        // Kiểm tra xem context của Extension có còn hiệu lực không
         if (!chrome.runtime || !chrome.runtime.id) {
-            console.log('🧹 [Extension] Phát hiện tiện ích được cập nhật (Context invalidated). Đang dọn dẹp tiến trình cũ...');
             if (mainInterval) {
                 clearInterval(mainInterval);
             }
@@ -85,9 +53,7 @@ function checkStorageAndExecute() {
         }
 
         chrome.storage.local.get(['targetUser', 'message', 'status'], (data) => {
-            // Kiểm tra lỗi runtime của Chrome API
             if (chrome.runtime.lastError) {
-                console.log('🧹 [Extension] API error. Đang dọn dẹp tiến trình...');
                 if (mainInterval) clearInterval(mainInterval);
                 return;
             }
@@ -104,12 +70,12 @@ function checkStorageAndExecute() {
                 const profilePath = `/@${data.targetUser}`;
                 
                 if (pathname.includes(profilePath)) {
-                    const btn = getChatButton();
+                    const btn = getChatButton(data.targetUser);
                     if (btn) {
                         isProcessingProfile = true;
-                        console.log('🎯 [Extension] Chuẩn bị click vào nút Nhắn tin trên trang cá nhân của khách hàng...');
+                        console.log('🎯 [Extension] Chuẩn bị click vào nút Nhắn tin...');
                         
-                        // Cập nhật trạng thái trong storage sang pending_chat trước khi click
+                        // Cập nhật trạng thái trong storage sang pending_chat
                         chrome.storage.local.set({ status: 'pending_chat' }, () => {
                             btn.click();
                             // Reset cờ sau 3 giây đề phòng click bị lỗi hoặc chuyển trang chậm
@@ -131,7 +97,7 @@ function checkStorageAndExecute() {
                         setTimeout(() => {
                             inputEl.focus();
                             
-                            // Sử dụng document.execCommand để chèn văn bản
+                            // Sử dụng document.execCommand để chèn văn bản kích hoạt React state
                             document.execCommand('selectAll', false, null);
                             document.execCommand('insertText', false, data.message);
                             
@@ -151,7 +117,6 @@ function checkStorageAndExecute() {
             }
         });
     } catch (e) {
-        console.log('🧹 [Extension] Bắt được lỗi Context. Dọn dẹp tiến trình...');
         if (mainInterval) {
             clearInterval(mainInterval);
         }

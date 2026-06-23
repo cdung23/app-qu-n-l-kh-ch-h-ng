@@ -8,6 +8,9 @@
   ],
   "host_permissions": [
     "http://localhost/*",
+    "http://localhost:*/*",
+    "http://127.0.0.1/*",
+    "http://127.0.0.1:*/*",
     "https://tiktok-live-advisor.onrender.com/*",
     "https://*.tiktok.com/*"
   ],
@@ -15,6 +18,9 @@
     {
       "matches": [
         "http://localhost/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1/*",
+        "http://127.0.0.1:*/*",
         "https://tiktok-live-advisor.onrender.com/*"
       ],
       "js": ["content-dashboard.js"],

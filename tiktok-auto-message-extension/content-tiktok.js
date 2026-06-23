@@ -95,9 +95,30 @@ function checkStorageAndExecute() {
                         
                         // Cập nhật trạng thái trong storage sang pending_chat
                         chrome.storage.local.set({ status: 'pending_chat' }, () => {
+                            // TikTok bọc nút Nhắn tin trong thẻ <a> có href="/@username" (trùng link Avatar/Story).
+                            // Khi giả lập click bằng JS, trình duyệt có thể kích hoạt hành vi mặc định của thẻ <a> gây mở Story/Video.
+                            // Giải pháp: Xóa tạm thời href của thẻ <a> cha trước khi click để chặn tuyệt đối việc mở video/story.
+                            const aParent = btn.closest('a');
+                            let originalHref = '';
+                            if (aParent) {
+                                originalHref = aParent.getAttribute('href');
+                                aParent.removeAttribute('href');
+                                console.log('🧹 [Extension] Đã tạm thời xóa href của thẻ a cha để tránh mở Story/Video:', originalHref);
+                            }
+
+                            // Thực hiện click vào nút Nhắn tin thực tế
                             btn.click();
-                            // Reset cờ sau 3 giây đề phòng click bị lỗi hoặc chuyển trang chậm
-                            setTimeout(() => { isProcessingProfile = false; }, 3000);
+                            
+                            // Khôi phục lại href của thẻ <a> sau 1 giây
+                            if (aParent && originalHref) {
+                                setTimeout(() => {
+                                    aParent.setAttribute('href', originalHref);
+                                    isProcessingProfile = false;
+                                    console.log('🔄 [Extension] Đã khôi phục href của thẻ a cha.');
+                                }, 1000);
+                            } else {
+                                setTimeout(() => { isProcessingProfile = false; }, 3000);
+                            }
                         });
                     }
                 }

@@ -7,26 +7,44 @@ let mainInterval = null;
 
 // Hàm tìm nút Nhắn tin chính xác trên trang cá nhân của khách hàng
 function getChatButton(targetUser) {
-    const profilePath = `/@${targetUser.toLowerCase().trim()}`;
+    console.log('🔍 [Extension] Đang tìm kiếm nút Nhắn tin...');
+
+    // 1. Thử tìm bằng data-e2e selector đặc trưng của TikTok
+    let btn = document.querySelector('[data-e2e="user-chat"]') || 
+              document.querySelector('[data-e2e="chat-icon"]') ||
+              document.querySelector('[data-e2e="message-btn"]');
     
-    // 1. Selector tối ưu: Thẻ <a> có href="/@username" chứa nút <button> bên trong
-    let btn = document.querySelector(`a[href="${profilePath}"] button`) ||
-              document.querySelector(`a[href="${profilePath}"] div[role="button"]`) ||
-              document.querySelector(`a[href="${profilePath}"]`);
-              
     if (btn) {
-        console.log('👉 [Extension] Tìm thấy nút Nhắn tin đích danh qua href profile:', btn);
+        console.log('👉 [Extension] Tìm thấy nút Nhắn tin qua data-e2e selector:', btn);
         return btn;
     }
 
-    // 2. Dự phòng: Tìm kiếm mềm dẻo hơn nếu URL chứa query parameter hoặc viết hoa khác thường
-    const allLinks = document.querySelectorAll('a');
-    for (const a of allLinks) {
-        const href = a.getAttribute('href');
-        if (href && href.toLowerCase().includes(profilePath)) {
-            const innerBtn = a.querySelector('button') || a.querySelector('div[role="button"]') || a;
-            console.log('👉 [Extension] Tìm thấy nút Nhắn tin dự phòng qua href tương đồng:', innerBtn);
-            return innerBtn;
+    // 2. Tìm tất cả các thẻ button chứa chính xác từ khóa (để loại trừ hoàn toàn thẻ link menu a ở sidebar)
+    const buttons = document.querySelectorAll('button');
+    for (const b of buttons) {
+        // Loại trừ nút ở sidebar để tuyệt đối an toàn
+        if (b.closest('aside') || b.closest('[data-e2e="sidebar"]') || b.closest('[class*="sidebar"]')) {
+            continue;
+        }
+        
+        const text = b.innerText ? b.innerText.toLowerCase().trim() : '';
+        if (text === 'tin nhắn' || text === 'nhắn tin' || text === 'message' || text === 'chat') {
+            console.log('👉 [Extension] Tìm thấy nút Nhắn tin qua thẻ button chứa chữ:', text);
+            return b;
+        }
+    }
+
+    // 3. Dự phòng 2: Tìm div có vai trò là button chứa chính xác từ khóa
+    const divButtons = document.querySelectorAll('div[role="button"]');
+    for (const d of divButtons) {
+        if (d.closest('aside') || d.closest('[data-e2e="sidebar"]') || d.closest('[class*="sidebar"]')) {
+            continue;
+        }
+        
+        const text = d.innerText ? d.innerText.toLowerCase().trim() : '';
+        if (text === 'tin nhắn' || text === 'nhắn tin' || text === 'message' || text === 'chat') {
+            console.log('👉 [Extension] Tìm thấy nút Nhắn tin dự phòng qua thẻ div[role="button"]:', text);
+            return d;
         }
     }
     
@@ -73,7 +91,7 @@ function checkStorageAndExecute() {
                     const btn = getChatButton(data.targetUser);
                     if (btn) {
                         isProcessingProfile = true;
-                        console.log('🎯 [Extension] Chuẩn bị click vào nút Nhắn tin...');
+                        console.log('🎯 [Extension] Chuẩn bị click vào nút Nhắn tin trên trang cá nhân...');
                         
                         // Cập nhật trạng thái trong storage sang pending_chat
                         chrome.storage.local.set({ status: 'pending_chat' }, () => {

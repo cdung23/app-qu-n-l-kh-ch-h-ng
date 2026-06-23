@@ -11,8 +11,7 @@ function isInsideSidebarOrHeader(el) {
            el.closest('[data-e2e="sidebar"]') || 
            el.closest('[class*="sidebar"]') || 
            el.closest('header') || 
-           el.closest('[data-e2e="header"]') ||
-           el.closest('[class*="header"]');
+           el.closest('[data-e2e="header"]');
 }
 
 // Hàm tìm nút Nhắn tin trên trang cá nhân của khách hàng

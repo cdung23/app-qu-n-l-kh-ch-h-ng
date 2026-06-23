@@ -643,6 +643,11 @@
             transform: translateY(0);
             opacity: 1;
         }
+
+        /* Hiển thị nút Gửi tự động khi cài Chrome Extension */
+        html[data-tiktok-extension-installed="true"] #btnAutoSend {
+            display: inline-flex !important;
+        }
     </style>
 </head>
 <body>

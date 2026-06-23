@@ -41,8 +41,6 @@ if (webhookUrl) {
  * @param {Array} rowData - [Thời gian, Kênh Live, Tên Khách Hàng, TikTok ID, Link Profile, Mã Cổ Phiếu, Câu Hỏi, Trạng thái]
  */
 export async function appendToGoogleSheet(rowData) {
-    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
-
     // Cách 1: Sử dụng Google Apps Script Webhook (Dễ cấu hình nhất cho người dùng)
     if (webhookUrl) {
         try {
@@ -100,8 +98,6 @@ export async function appendToGoogleSheet(rowData) {
  * Cập nhật trạng thái của lead trên Google Sheets thành "Đã nhắn KH"
  */
 export async function updateGoogleSheetStatus(uniqueId, ticker, status) {
-    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
-
     if (webhookUrl) {
         try {
             const response = await fetch(webhookUrl, {

@@ -18,6 +18,21 @@ import {
 
 dotenv.config();
 
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const dataConverter = require('tiktok-live-connector/dist/lib/_legacy/data-converter.js');
+
+const originalSimplifyObject = dataConverter.simplifyObject;
+dataConverter.simplifyObject = function(type, originalObject) {
+    if (type === 'WebcastChatMessage' && originalObject.user) {
+        const isPrivate = originalObject.user.secret === 1 || originalObject.user.secret === true;
+        const res = originalSimplifyObject(type, originalObject);
+        res.isPrivate = isPrivate;
+        return res;
+    }
+    return originalSimplifyObject(type, originalObject);
+};
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -85,31 +100,13 @@ function saveLeadsMemoryToDisk() {
 // Gọi khôi phục bộ nhớ ngay khi khởi động
 loadLeadsMemoryFromDisk();
 
-// Khởi tạo lead test mặc định phục vụ kiểm thử nếu bộ nhớ chưa có
-const testLeadId = "test_lead_12345";
-if (!leadsMemory.has(testLeadId)) {
-    leadsMemory.set(testLeadId, {
-        id: testLeadId,
-        timeStr: new Date().toLocaleString('vi-VN'),
-        timeOnly: new Date().toLocaleTimeString('vi-VN'),
-        room: "nguyen.thuan.invest",
-        nickname: "Nguyễn Văn Test",
-        uniqueId: "test_user_99",
-        profileLink: "https://www.tiktok.com/@test_user_99",
-        comment: "HHV mua giá 13 giờ có phải cơ cấu không ạ",
-        ticker: "HHV",
-        aiAdvice: "Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Đối với mã HHV, nhịp này áp lực bán ngắn hạn đang khá lớn khi cổ phiếu liên tục thất bại ở vùng cản phía trên. Tài khoản mình hiện tại có bị áp lực margin nhiều không ạ?",
-        leadScore: "NÓNG",
-        status: "Chưa nhắn KH",
-        telegramMessageId: 9999,
-        telegramChatId: 123456789
-    });
-    saveLeadsMemoryToDisk();
-}
-
 // Map lưu trữ thời gian hỏi của người dùng tránh trùng lặp tin nhắn trong 5 phút
 // Map<uniqueId_ticker, timestamp>
 const spamCache = new Map();
+
+// Set lưu trữ uniqueId của người dùng đã có lead trong phiên live hiện tại
+// Định dạng: `${room}_${uniqueId}`
+const sessionUserLeads = new Set();
 
 // Hàm trích xuất chính xác tên kênh TikTok từ chuỗi nhập vào hoặc URL
 function extractUsername(input) {
@@ -328,10 +325,21 @@ function emitRoomsStatus() {
 }
 
 // Đăng ký sự kiện Chat, Live kết thúc cho 1 phòng quét
-
-// Đăng ký sự kiện Chat, Live kết thúc cho 1 phòng quét
 function setupChatListener(connection, cleanUsername) {
     connection.on('chat', async (data) => {
+        // 1. Kiểm tra tài khoản riêng tư (Private Account Filter)
+        if (data.isPrivate) {
+            console.log(`🔒 [Private Account Filter] Bỏ qua câu hỏi từ tài khoản riêng tư @${data.uniqueId} trong phòng @${cleanUsername}`);
+            return;
+        }
+
+        // 2. Kiểm tra trùng lặp câu hỏi từ cùng một người dùng trong phiên live (Session User Filter)
+        const sessionLeadKey = `${cleanUsername}_${data.uniqueId}`;
+        if (sessionUserLeads.has(sessionLeadKey)) {
+            console.log(`🚫 [Session Duplicate Filter] Bỏ qua câu hỏi trùng lặp của @${data.uniqueId} trong phòng @${cleanUsername} (Đã thu thập lead trước đó trong phiên live này)`);
+            return;
+        }
+
         const comment = data.comment;
         const ticker = extractTicker(comment);
 
@@ -391,6 +399,9 @@ function setupChatListener(connection, cleanUsername) {
             io.emit('newLead', leadData);
             console.log(`✨ [Phát hiện Lead] [@${cleanUsername}] @${data.uniqueId} hỏi mã: ${ticker} - Score: ${score}`);
 
+            // Thêm người dùng vào danh sách đã có lead trong phiên live hiện tại
+            sessionUserLeads.add(sessionLeadKey);
+
             const sendResult = await sendTelegramAlert(leadData, advice);
             if (sendResult && sendResult.messageId) {
                 leadData.telegramMessageId = sendResult.messageId;
@@ -402,6 +413,14 @@ function setupChatListener(connection, cleanUsername) {
     connection.on('streamEnd', () => {
         console.log(`🛑 Livestream của @${cleanUsername} đã kết thúc.`);
         activeConnections.delete(cleanUsername);
+
+        // Dọn dẹp session leads của phòng này để giải phóng bộ nhớ
+        for (const key of sessionUserLeads.keys()) {
+            if (key.startsWith(`${cleanUsername}_`)) {
+                sessionUserLeads.delete(key);
+            }
+        }
+
         emitRoomsStatus();
     });
 
@@ -679,13 +698,6 @@ async function registerTelegramWebhook() {
 // Xử lý các kết nối WebSocket từ Dashboard
 io.on('connection', (socket) => {
     console.log('🔌 Thiết bị tư vấn đã kết nối với Dashboard Server.');
-
-    // Gửi lead test này cho client hiển thị ngay
-    const testLeadId = "test_lead_12345";
-    const testLead = leadsMemory.get(testLeadId);
-    if (testLead) {
-        socket.emit('newLead', testLead);
-    }
 
     // Gửi danh sách các phòng đang quét hiện tại cho client vừa kết nối
     socket.emit('roomsStatus', { rooms: Array.from(activeConnections.keys()) });

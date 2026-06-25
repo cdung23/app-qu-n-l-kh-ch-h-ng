@@ -644,10 +644,6 @@
             opacity: 1;
         }
 
-        /* Hiển thị nút Gửi tự động khi cài Chrome Extension */
-        html[data-tiktok-extension-installed="true"] #btnAutoSend {
-            display: inline-flex !important;
-        }
     </style>
 </head>
 <body>
@@ -721,14 +717,10 @@
                                 <i class="fa-solid fa-satellite-dish"></i>
                                 <span id="detSource">Kênh live quét: @name</span>
                             </span>
-                        </div>
                     </div>
                     <div class="detail-actions">
                         <button id="btnOpenTiktok" class="btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
                             <i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh
-                        </button>
-                        <button id="btnAutoSend" class="btn" style="background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); display: none;">
-                            <i class="fa-solid fa-paper-plane"></i> Gửi tự động (Extension)
                         </button>
                     </div>
                 </div>

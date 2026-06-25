@@ -21,7 +21,6 @@ const aiContent = document.getElementById('aiContent');
 const copyBanner = document.getElementById('copyBanner');
 const btnCopyAnswer = document.getElementById('btnCopyAnswer');
 const btnOpenTiktok = document.getElementById('btnOpenTiktok');
-const btnAutoSend = document.getElementById('btnAutoSend');
 
 // Danh sách lưu trữ Leads và Trạng thái Phòng
 let leads = [];
@@ -93,9 +92,6 @@ socket.on('leadStatusUpdated', (data) => {
     if (selectedLeadId === data.leadId) {
         btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
         btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)'; // Màu cam/vàng chỉ thị đã nhắn
-        
-        btnAutoSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Gửi tự động (Đã nhắn)`;
-        btnAutoSend.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
     }
 });
 
@@ -270,51 +266,10 @@ window.selectLead = function(id) {
     if (lead.status === 'Đã nhắn KH') {
         btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
         btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
-        btnAutoSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Gửi tự động (Đã nhắn)`;
-        btnAutoSend.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
     } else {
         btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh`;
         btnOpenTiktok.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-        btnAutoSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Gửi tự động (Extension)`;
-        btnAutoSend.style.background = 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)';
     }
-
-    // Gắn sự kiện Gửi tự động qua Extension
-    btnAutoSend.onclick = () => {
-        const adviceText = lead.aiAdvice || `Dạ, em chào anh/chị, em là Dũng bên chứng khoán SSI ạ. Em thấy anh/chị đang quan tâm mã ${lead.ticker}...`;
-        
-        // Phát một custom event để content script của extension bắt được
-        const event = new CustomEvent('tiktok_auto_send_event', {
-            detail: {
-                uniqueId: lead.uniqueId,
-                message: adviceText
-            }
-        });
-        document.dispatchEvent(event);
-        
-        // Gọi API cập nhật trạng thái lên Sheets luôn
-        fetch(`/api/leads/${lead.id}/status`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ status: 'Đã nhắn KH' })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                lead.status = 'Đã nhắn KH';
-                updateLeadCardStatus(lead.id, 'Đã nhắn KH');
-                btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
-                btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
-                btnAutoSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Gửi tự động (Đã nhắn)`;
-                btnAutoSend.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
-            }
-        })
-        .catch(err => {
-            console.error('Lỗi cập nhật trạng thái:', err);
-        });
-    };
 
     // Gắn sự kiện Copy & Chat nhanh
     btnOpenTiktok.onclick = () => {
@@ -345,8 +300,6 @@ window.selectLead = function(id) {
                 updateLeadCardStatus(lead.id, 'Đã nhắn KH');
                 btnOpenTiktok.innerHTML = `<i class="fa-brands fa-tiktok"></i> Copy & Chat nhanh (Đã nhắn)`;
                 btnOpenTiktok.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
-                btnAutoSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Gửi tự động (Đã nhắn)`;
-                btnAutoSend.style.background = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
             }
         })
         .catch(err => {

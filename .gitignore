@@ -4,3 +4,7 @@ leads_questions.csv
 *.log
 .DS_Store
 leads_memory.json
+data/
+*.db
+*.db-journal
+*.db-wal
